@@ -1,5 +1,5 @@
 import type { TagDto } from '@expense-tracker/shared';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { ms } from 'react-native-size-matters';
 import { useLocalUserId } from '../../hooks/DatabaseProvider';
@@ -17,14 +17,28 @@ export interface TagPickerProps {
   uppercase?: boolean;
 }
 
-// Selected chips, search input, top 3 suggestions and "CREATE:" chip, shared by the log and edit sheets on the web.
+const SUGGESTION_LIMIT = 5;
+
+// Selected chips, search input, up to 5 suggestions and "CREATE:" chip, shared by the log and edit sheets on the web.
+// An empty search shows the most recently used tags; typing searches all tags.
 export function TagPicker({ tags, selected, onChange, uppercase = false }: TagPickerProps) {
   const userId = useLocalUserId();
   const [available, setAvailable] = useState(tags);
+  const [recentIds, setRecentIds] = useState<string[]>([]);
   const [input, setInput] = useState('');
 
+  useEffect(() => {
+    tagsService.listRecent(userId, SUGGESTION_LIMIT).then(
+      (recent) => setRecentIds(recent.map((t) => t.id)),
+      (err) => logger.error('Load recent tags failed', { err }),
+    );
+  }, [userId]);
+
   const typed = uppercase ? input.trim().toUpperCase() : input.trim();
-  const suggestions = available.filter((tag) => !selected.some((t) => t.id === tag.id) && tag.name.toLowerCase().includes(input.toLowerCase())).slice(0, 3);
+  const unselected = available.filter((tag) => !selected.some((t) => t.id === tag.id));
+  const recent = recentIds.map((id) => unselected.find((t) => t.id === id)).filter((t): t is TagDto => t !== undefined);
+  const pool = input === '' && recent.length > 0 ? recent : unselected.filter((tag) => tag.name.toLowerCase().includes(input.toLowerCase()));
+  const suggestions = pool.slice(0, SUGGESTION_LIMIT);
   const sameName = (t: TagDto): boolean => t.name.toLowerCase() === typed.toLowerCase();
   const showCreate = typed !== '' && !suggestions.some(sameName) && !selected.some(sameName);
 

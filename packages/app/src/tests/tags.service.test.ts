@@ -12,7 +12,7 @@ jest.mock('../services', () => ({
   },
 }));
 
-type TagsRepositoryMock = jest.Mocked<Pick<TagsRepository, 'findManyForUser' | 'countForUser' | 'findOneForUser' | 'createEntity' | 'save' | 'remove'>>;
+type TagsRepositoryMock = jest.Mocked<Pick<TagsRepository, 'findManyForUser' | 'findRecentlyUsedForUser' | 'countForUser' | 'findOneForUser' | 'createEntity' | 'save' | 'remove'>>;
 
 const buildTag = (overrides: Partial<Tag> = {}): Tag =>
   ({
@@ -31,6 +31,7 @@ describe('TagsService', () => {
   beforeEach(() => {
     tags = {
       findManyForUser: jest.fn(),
+      findRecentlyUsedForUser: jest.fn(),
       countForUser: jest.fn(),
       findOneForUser: jest.fn(),
       createEntity: jest.fn((data) => data as Tag),
@@ -71,6 +72,18 @@ describe('TagsService', () => {
       const result = await service.list('user-1');
 
       expect(result).toEqual([]);
+    });
+  });
+
+  describe('listRecent', () => {
+    it('returns the 5 most recently used tags by default', async () => {
+      const recent = [buildTag({ id: 'tag-2' }), buildTag({ id: 'tag-1' })];
+      tags.findRecentlyUsedForUser.mockResolvedValue(recent);
+
+      const result = await service.listRecent('user-1');
+
+      expect(tags.findRecentlyUsedForUser).toHaveBeenCalledWith('user-1', 5);
+      expect(result).toBe(recent);
     });
   });
 

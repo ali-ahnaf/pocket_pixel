@@ -165,14 +165,28 @@ export default function Home() {
     [userId, refetch],
   );
 
+  const handleDelete = useCallback(
+    (tx: TransactionDto) => {
+      transactionsService.remove(userId, tx.id).then(refetch, (err) => logger.error('Delete transaction failed', { err }));
+    },
+    [userId, refetch],
+  );
+
+  const handleChangeDate = useCallback(
+    (tx: TransactionDto, date: string) => {
+      transactionsService.update(userId, tx.id, { date }).then(refetch, (err) => logger.error('Change transaction date failed', { err }));
+    },
+    [userId, refetch],
+  );
+
   const renderItem = useCallback<ListRenderItem<DropItem>>(
     ({ item }) =>
       item.kind === 'tx' ? (
-        <TransactionRow tx={item.tx} onPress={setEditingTransaction} />
+        <TransactionRow tx={item.tx} onPress={setEditingTransaction} onDelete={handleDelete} onChangeDate={handleChangeDate} />
       ) : (
         <OccurrenceRow occ={item.occ} isApplying={applyingKey === occKey(item.occ)} onApply={handleApply} onSkip={handleSkip} />
       ),
-    [applyingKey, handleApply, handleSkip],
+    [applyingKey, handleApply, handleSkip, handleDelete, handleChangeDate],
   );
 
   const header = (

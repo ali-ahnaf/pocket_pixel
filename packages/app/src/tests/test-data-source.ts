@@ -21,6 +21,7 @@ import { AddRequireAiParseApproval1792368000000 } from '../migrations/1792368000
 import { AddAdventures1792454400000 } from '../migrations/1792454400000-AddAdventures';
 import { AddTransferFlag1792540800000 } from '../migrations/1792540800000-AddTransferFlag';
 import { AddPendingReceivedAt1792627200000 } from '../migrations/1792627200000-AddPendingReceivedAt';
+import { DropWatcherTagKeywords1792713600000 } from '../migrations/1792713600000-DropWatcherTagKeywords';
 
 // Stands in for src/db/data-source.ts under Jest (see moduleNameMapper). Each test file gets its own in-memory DB.
 export const AppDataSource = new DataSource({
@@ -38,6 +39,7 @@ export const AppDataSource = new DataSource({
     AddAdventures1792454400000,
     AddTransferFlag1792540800000,
     AddPendingReceivedAt1792627200000,
+    DropWatcherTagKeywords1792713600000,
   ],
   migrationsRun: true,
   synchronize: false,

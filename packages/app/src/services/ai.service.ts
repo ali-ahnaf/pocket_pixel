@@ -1,4 +1,4 @@
-import type { ParsedEmailDto, ParsedTransaction, TagDto, TagKeywordRuleDto, VaultDto, WizardPromptKey } from '@expense-tracker/shared';
+import type { ParsedEmailDto, ParsedTransaction, TagDto, VaultDto, WizardPromptKey } from '@expense-tracker/shared';
 import { aiCredentialStore, type AiCredentialStore } from '../lib/ai/credential-store';
 import { chat, complete, fetchUsage, listModels, type JsonSchemaResponseFormat, type OpenRouterModel, type OpenRouterUsage } from '../lib/ai/openrouter';
 import { extractTransactionFromEmail, type ExtractorEmailInput } from '../lib/ai/gmail-extractor';
@@ -151,13 +151,7 @@ prompt: ${prompt.trim()}`;
    * sample). `unmatched` covers a non-transaction email and an unusable model answer.
    * Throws on network/OpenRouter failures; the caller shows `err.message`.
    */
-  async extractTransactionFromEmail(
-    email: ExtractorEmailInput,
-    tags: Pick<TagDto, 'id' | 'name'>[],
-    guidanceHint: string | null,
-    transactionDay: number | null = null,
-    tagKeywords: TagKeywordRuleDto[] | null = null,
-  ): Promise<EmailExtractOutcome> {
+  async extractTransactionFromEmail(email: ExtractorEmailInput, tags: Pick<TagDto, 'id' | 'name'>[], guidanceHint: string | null, transactionDay: number | null = null): Promise<EmailExtractOutcome> {
     const [apiKey, model] = await Promise.all([this.store.getApiKey(), this.store.getModel()]);
     if (!apiKey || !model) {
       return { status: 'needs-ai-setup', message: AI_SETUP_MESSAGE };
@@ -171,7 +165,6 @@ prompt: ${prompt.trim()}`;
       tags: tags.map((tag) => ({ id: tag.id, name: tag.name })),
       guidanceHint,
       transactionDay,
-      tagKeywords,
     });
     return parsed ? { status: 'success', parsed } : { status: 'unmatched' };
   }
