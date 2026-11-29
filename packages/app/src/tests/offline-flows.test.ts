@@ -106,6 +106,22 @@ describe('offline flows', () => {
     expect((await tagsService.listCached(userId)).map((t) => t.id)).not.toContain(tag.id);
   });
 
+  it('lists recently used tags newest first, skipping unused tags and deleted transactions', async () => {
+    const otherUserId = await authService.signUp({ name: 'Grace', email: 'grace@example.com', password: 's3cret-pass' });
+    const [older, newer, unused, onDeleted] = await Promise.all(['Older', 'Newer', 'Unused', 'OnDeleted'].map((name) => tagsService.create(otherUserId, { name })));
+    await transactionsService.create(otherUserId, { amount: 1, type: 'expense', title: 'A', tagIds: [older.id], date: today });
+    await transactionsService.create(otherUserId, { amount: 2, type: 'expense', title: 'B', tagIds: [newer.id], date: today });
+    const deleted = await transactionsService.create(otherUserId, { amount: 3, type: 'expense', title: 'C', tagIds: [onDeleted.id], date: today });
+    await transactionsService.remove(otherUserId, deleted.id);
+    // createdAt has one-second resolution, so set it explicitly to make the order deterministic.
+    await AppDataSource.query(`UPDATE transaction_tags SET createdAt = datetime('now', '+1 minute') WHERE tagId = ?`, [newer.id]);
+
+    const recent = await tagsService.listRecent(otherUserId);
+    expect(recent.map((t) => t.name)).toEqual(['Newer', 'Older']);
+    expect(recent.map((t) => t.id)).not.toContain(unused.id);
+    expect(await tagsService.listRecent(otherUserId, 1)).toHaveLength(1);
+  });
+
   it('applies a debt into a transaction, or settles it without one', async () => {
     const [main] = await vaultsService.list(userId);
     const debt = await debtsService.create(userId, { title: 'Owe Sam', amount: 25, type: 'expense' });

@@ -5,7 +5,7 @@
  * with the user's own OpenRouter key/model.
  */
 
-import type { AiExtractResultDto, ParsedEmailDto, TagKeywordRuleDto } from '@expense-tracker/shared';
+import type { AiExtractResultDto, ParsedEmailDto } from '@expense-tracker/shared';
 import type { ChatParams, JsonSchemaResponseFormat } from './openrouter';
 
 /** One alert email — either the live Gmail re-fetch or a pasted dry-run sample. */
@@ -26,8 +26,6 @@ export interface ExtractTransactionParams {
   guidanceHint?: string | null;
   /** Watcher's fixed booking day; replaces the email's date per `applyTransactionDay`. */
   transactionDay?: number | null;
-  /** Watcher's keyword-to-tag rules; any hit replaces the model's tag pick per `matchTagKeywords`. */
-  tagKeywords?: TagKeywordRuleDto[] | null;
 }
 
 const RESPONSE_SCHEMA_NAME = 'gmail_transaction_extraction';
@@ -37,7 +35,7 @@ const RESPONSE_SCHEMA_NAME = 'gmail_transaction_extraction';
  * or reports `matched=false` for anything that isn't a transaction. Ported from
  * the server-side `EXTRACTOR_INSTRUCTIONS`, extended with guidance-aware `date`.
  */
-const EXTRACTOR_INSTRUCTIONS = `You are a bank/card transaction email parser. You receive one alert email plus the user's tag list. Extract exactly one transaction. "amount" = the transaction amount only — never the account balance, available limit, reward points, or any phone/reference number; strip thousands separators; positive and finite. "type" = "expense" when money leaves (spent, debited, purchase, withdrawn, card transaction, paid), "income" when money enters (credited, received, deposit, refund, salary). "title" = merchant/payee, stripped of trailing numeric terminal codes; fall back to "Bank transaction". "tagIds" = the subset of the provided tag ids whose names best fit this spend; [] if none fit. "date" = the booking date as yyyy-mm-dd; defaults to "referenceDate" (the date the email was sent). If "guidance" is provided, follow it — it may override title, type, tagIds, or date (e.g. shift the date to a billing cycle); compute any relative date from "referenceDate", never from today. If the email is not a transaction (OTP, promo, statement, balance-only), set matched=false. Apart from what the guidance asks for, invent nothing not present in the email.`;
+const EXTRACTOR_INSTRUCTIONS = `You are a bank/card transaction email parser. You receive one alert email plus the user's tag list. Extract exactly one transaction. "amount" = the transaction amount only — never the account balance, available limit, reward points, or any phone/reference number; strip thousands separators; positive and finite. "type" = "expense" when money leaves (spent, debited, purchase, withdrawn, card transaction, paid), "income" when money enters (credited, received, deposit, refund, salary). "title" = merchant/payee, stripped of trailing numeric terminal codes; fall back to "Bank transaction". "tagIds" = the subset of the provided tag ids whose names best fit this spend; [] if none fit. "isCreditCard" = true only when the email is about a credit card transaction (a purchase, charge, or refund on a credit card); false for debit card, bank account, transfer, or mobile wallet alerts. "date" = the booking date as yyyy-mm-dd; defaults to "referenceDate" (the date the email was sent). If "guidance" is provided, follow it — it may override title, type, tagIds, or date (e.g. shift the date to a billing cycle); compute any relative date from "referenceDate", never from today. If the email is not a transaction (OTP, promo, statement, balance-only), set matched=false. Apart from what the guidance asks for, invent nothing not present in the email.`;
 
 /** Strict JSON schema for the structured-output response. Ported from `RESPONSE_SCHEMA`, plus `date`. */
 const RESPONSE_SCHEMA: Record<string, unknown> = {
@@ -49,8 +47,9 @@ const RESPONSE_SCHEMA: Record<string, unknown> = {
     type: { type: 'string', enum: ['income', 'expense'] },
     tagIds: { type: 'array', items: { type: 'string' } },
     date: { type: 'string' },
+    isCreditCard: { type: 'boolean' },
   },
-  required: ['matched', 'title', 'amount', 'type', 'tagIds', 'date'],
+  required: ['matched', 'title', 'amount', 'type', 'tagIds', 'date', 'isCreditCard'],
   additionalProperties: false,
 };
 
@@ -62,6 +61,7 @@ interface AiExtractorRawOutput {
   type: string;
   tagIds: string[];
   date: string;
+  isCreditCard: boolean;
 }
 
 const YMD_PATTERN = /^(\d{4})-(\d{2})-(\d{2})$/;
@@ -90,24 +90,17 @@ export function toReferenceDate(emailDate: string | null, now: Date = new Date()
 const formatYmd = (date: Date): string => `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
 
 /**
- * Overrides the email's date with a watcher's fixed day of month: the transaction
- * always books on `day` of the month after the email's month, clamped to that
- * month's last day (e.g. 31 in February is the 28th/29th).
+ * Moves a credit card transaction to the watcher's billing day. An email on or
+ * before the billing day books on that day of the same month; after it, on that
+ * day of the next month. The day is clamped to the month's last day (e.g. 31 in
+ * February is the 28th/29th).
  */
 export function applyTransactionDay(referenceDate: string, day: number): string {
-  const [year, month] = referenceDate.split('-').map(Number);
-  const lastDayOfNextMonth = new Date(year, month + 1, 0).getDate();
-  return formatYmd(new Date(year, month, Math.min(day, lastDayOfNextMonth)));
-}
-
-/**
- * Tag ids whose keywords appear in the email subject or body (case-insensitive
- * substring), in rule order. Ids not in `tagIdSet` (tag deleted since the rule
- * was saved) are dropped.
- */
-export function matchTagKeywords(email: Pick<ExtractorEmailInput, 'subject' | 'bodyText'>, rules: TagKeywordRuleDto[], tagIdSet: Set<string>): string[] {
-  const haystack = `${email.subject}\n${email.bodyText}`.toLowerCase();
-  return rules.filter((rule) => tagIdSet.has(rule.tagId) && rule.keywords.some((keyword) => haystack.includes(keyword.toLowerCase()))).map((rule) => rule.tagId);
+  const [year, month, refDay] = referenceDate.split('-').map(Number);
+  // `month` is 1-based, so as a JS month index it already points at the next month.
+  const billingDayIn = (monthIndex: number): number => Math.min(day, new Date(year, monthIndex + 1, 0).getDate());
+  const thisMonthDay = billingDayIn(month - 1);
+  return refDay <= thisMonthDay ? formatYmd(new Date(year, month - 1, thisMonthDay)) : formatYmd(new Date(year, month, billingDayIn(month)));
 }
 
 /** Validates and normalises the model's output into a `ParsedEmailDto`, or `null` to skip. An invalid model date falls back to `referenceDate`. */
@@ -133,15 +126,13 @@ function validate(raw: AiExtractorRawOutput, tagIdSet: Set<string>, referenceDat
  * the model reports `matched: false`, returns unparsable JSON, or fails
  * validation — callers treat all three as "skip".
  */
-export async function extractTransactionFromEmail({ chat, apiKey, model, email, tags, guidanceHint, transactionDay, tagKeywords }: ExtractTransactionParams): Promise<ParsedEmailDto | null> {
+export async function extractTransactionFromEmail({ chat, apiKey, model, email, tags, guidanceHint, transactionDay }: ExtractTransactionParams): Promise<ParsedEmailDto | null> {
   const referenceDate = toReferenceDate(email.emailDate);
   const tagIdSet = new Set(tags.map((tag) => tag.id));
-  // A keyword hit decides the tags, so the model is not sent the tag list (smaller prompt, deterministic result).
-  const keywordTagIds = matchTagKeywords(email, tagKeywords ?? [], tagIdSet);
   const input = JSON.stringify({
     referenceDate,
     email: { from: email.from, subject: email.subject, bodyText: email.bodyText, emailDate: email.emailDate },
-    availableTags: keywordTagIds.length > 0 ? [] : tags,
+    availableTags: tags,
     guidance: guidanceHint ?? null,
   });
 
@@ -173,10 +164,9 @@ export async function extractTransactionFromEmail({ chat, apiKey, model, email, 
 
   if (!raw || raw.matched === false) return null;
 
-  const validated = validate(raw, tagIdSet, referenceDate);
-  const parsed = validated && keywordTagIds.length > 0 ? { ...validated, tagIds: keywordTagIds } : validated;
-  // The fixed day wins over both the email's date and any date the model or guidance picked.
-  return parsed && transactionDay ? { ...parsed, date: applyTransactionDay(referenceDate, transactionDay) } : parsed;
+  const parsed = validate(raw, tagIdSet, referenceDate);
+  // For a credit card transaction (the model decides), the billing day wins over the email's date and any date the model or guidance picked.
+  return parsed && transactionDay && raw.isCreditCard === true ? { ...parsed, date: applyTransactionDay(referenceDate, transactionDay) } : parsed;
 }
 
 /** Converts an extraction result into the dry-run preview shape used by `TestExtractSheet`. */

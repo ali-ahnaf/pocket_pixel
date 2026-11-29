@@ -1,6 +1,6 @@
-import type { GmailLabelDto, TagDto, TagKeywordRuleDto, VaultGmailWatcherDto } from '@expense-tracker/shared';
+import type { GmailLabelDto, TagDto, VaultGmailWatcherDto } from '@expense-tracker/shared';
 import { useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 import { ms } from 'react-native-size-matters';
 import { color, font, space, text } from '../../theme';
 import { Button } from '../Button';
@@ -9,7 +9,6 @@ import { Input } from '../Input';
 import { settingsStyles } from './SettingsWindow';
 import { TestExtractSheet } from './TestExtractSheet';
 import { IconText } from '../IconText';
-import { PixelIcon } from '../PixelIcon';
 import { useLocalUserId } from '../../hooks/DatabaseProvider';
 import { vaultWatchersService } from '../../services';
 
@@ -34,35 +33,10 @@ interface ListenerSectionProps extends Omit<VaultWatcherCardProps, 'vault' | 'wa
 
 const NO_LABEL: GmailLabelDto = { id: '', name: 'Select a label…' };
 
-/** One editor row: a keyword and the tag it applies. */
-interface KeywordRow {
-  keyword: string;
-  tagId: string;
-}
-
-const EMPTY_ROW: KeywordRow = { keyword: '', tagId: '' };
-
-/** Saved rules as one editor row per keyword, plus a blank row when there are none. */
-const toKeywordRows = (rules: TagKeywordRuleDto[] | null | undefined): KeywordRow[] => {
-  const rows = (rules ?? []).flatMap((rule) => rule.keywords.map((keyword) => ({ keyword, tagId: rule.tagId })));
-  return rows.length > 0 ? rows : [EMPTY_ROW];
-};
-
-/** Editor rows back into one rule per tag, skipping rows without a keyword or tag. */
-const toKeywordRules = (rows: KeywordRow[]): TagKeywordRuleDto[] => {
-  const keywordsByTag = new Map<string, string[]>();
-  for (const row of rows) {
-    const keyword = row.keyword.trim().toLowerCase();
-    if (!keyword || !row.tagId) continue;
-    keywordsByTag.set(row.tagId, [...(keywordsByTag.get(row.tagId) ?? []), keyword]);
-  }
-  return [...keywordsByTag].map(([tagId, keywords]) => ({ tagId, keywords }));
-};
-
 /**
  * One card per vault: lists its Gmail watchers ("listeners"), each with its own
- * label, subject filter, guidance, transaction day and tag keywords, plus a
- * section to add another one.
+ * label, subject filter, guidance and transaction day, plus a section to add
+ * another one.
  */
 export function VaultWatcherCard({ vault, watchers, ...sectionProps }: VaultWatcherCardProps) {
   return (
@@ -88,8 +62,8 @@ export function VaultWatcherCard({ vault, watchers, ...sectionProps }: VaultWatc
 
 /**
  * One listener on a vault: a summary, or its editor with a label dropdown, an
- * optional subject filter, an optional guidance hint, optional keyword-to-tag
- * rules, and a dry-run test sheet. Without `watcher` it adds a new listener.
+ * optional subject filter, an optional guidance hint, and a dry-run test sheet.
+ * Without `watcher` it adds a new listener.
  */
 function ListenerSection({ vaultId, watcher, hasListeners, labels, tags, onChanged, onError }: ListenerSectionProps) {
   const userId = useLocalUserId();
@@ -99,7 +73,6 @@ function ListenerSection({ vaultId, watcher, hasListeners, labels, tags, onChang
   const [subjectFilter, setSubjectFilter] = useState(watcher?.subjectFilter ?? '');
   const [guidanceHint, setGuidanceHint] = useState(watcher?.guidanceHint ?? '');
   const [transactionDay, setTransactionDay] = useState(watcher?.transactionDay?.toString() ?? '');
-  const [keywordRows, setKeywordRows] = useState<KeywordRow[]>(toKeywordRows(watcher?.tagKeywords));
   const [testOpen, setTestOpen] = useState(false);
 
   const startEditing = (): void => {
@@ -107,16 +80,12 @@ function ListenerSection({ vaultId, watcher, hasListeners, labels, tags, onChang
     setSubjectFilter(watcher?.subjectFilter ?? '');
     setGuidanceHint(watcher?.guidanceHint ?? '');
     setTransactionDay(watcher?.transactionDay?.toString() ?? '');
-    setKeywordRows(toKeywordRows(watcher?.tagKeywords));
     setEditing(true);
   };
 
   const labelName = (id: string): string => labels.find((label) => label.id === id)?.name ?? watcher?.gmailLabelName ?? id;
 
   const parsedDay = transactionDay.trim() ? Number(transactionDay) : undefined;
-  const tagKeywords = toKeywordRules(keywordRows);
-  const updateRow = (index: number, change: Partial<KeywordRow>): void => setKeywordRows((rows) => rows.map((row, i) => (i === index ? { ...row, ...change } : row)));
-  const tagName = (id: string): string => tags.find((tag) => tag.id === id)?.name ?? 'Deleted tag';
 
   const handleSave = async (): Promise<void> => {
     if (!gmailLabelId) {
@@ -138,7 +107,6 @@ function ListenerSection({ vaultId, watcher, hasListeners, labels, tags, onChang
           subjectFilter: subjectFilter.trim() || undefined,
           guidanceHint: guidanceHint.trim() || undefined,
           transactionDay: parsedDay,
-          tagKeywords,
         },
         watcher?.id,
       );
@@ -179,10 +147,7 @@ function ListenerSection({ vaultId, watcher, hasListeners, labels, tags, onChang
                 : 'No listener attached. Attach a Gmail label and let AI fill in the transaction.'}
           </Text>
           {watcher?.guidanceHint ? <Text style={styles.guidance}>Guidance: {watcher.guidanceHint}</Text> : null}
-          {watcher?.transactionDay ? <Text style={styles.guidance}>Booked on day {watcher.transactionDay}</Text> : null}
-          {watcher?.tagKeywords?.length ? (
-            <Text style={styles.guidance}>Tag keywords: {watcher.tagKeywords.map((rule) => `${tagName(rule.tagId)} (${rule.keywords.join(', ')})`).join('; ')}</Text>
-          ) : null}
+          {watcher?.transactionDay ? <Text style={styles.guidance}>Credit card billing day {watcher.transactionDay}</Text> : null}
           <Button label={watcher ? 'Edit Listener' : hasListeners ? 'Add Listener' : 'Attach Listener'} variant={watcher || !hasListeners ? 'primary' : 'secondary'} onPress={startEditing} />
           {watcher && <Button label="Remove" icon="Trash" variant="danger" disabled={saving} onPress={handleRemove} />}
         </>
@@ -222,63 +187,18 @@ function ListenerSection({ vaultId, watcher, hasListeners, labels, tags, onChang
 
           <View style={styles.field}>
             <Input
-              label="Transaction day (optional)"
+              label="Credit card billing day (optional)"
               value={transactionDay}
               onChangeText={setTransactionDay}
               placeholder="e.g. 25. Leave blank to use the email's date"
               keyboardType="number-pad"
               maxLength={2}
             />
-            <Text style={styles.fieldHint}>Replaces the email&apos;s date. Transactions are always booked on this day of the month after the email&apos;s month.</Text>
+            <Text style={styles.fieldHint}>
+              Only for credit card transactions (the AI decides). On or before this day books on this day of the same month; after it, this day of next month. Other transactions keep the email&apos;s
+              date.
+            </Text>
           </View>
-
-          {tags.length > 0 && (
-            <View style={styles.field}>
-              <Text style={styles.fieldLabel}>Tag keywords (optional)</Text>
-              {keywordRows.map((row, index) => {
-                const isLast = index === keywordRows.length - 1;
-                return (
-                  // Rows have no stable id; index keys are fine because both fields are controlled.
-                  <View key={index} style={styles.keywordRow}>
-                    <View style={styles.keywordCell}>
-                      <Input
-                        value={row.keyword}
-                        onChangeText={(keyword) => updateRow(index, { keyword })}
-                        placeholder="e.g. uber"
-                        autoCapitalize="none"
-                        autoCorrect={false}
-                        style={styles.keywordInput}
-                      />
-                    </View>
-                    <View style={styles.keywordCell}>
-                      <Dropdown<TagDto | null>
-                        options={tags}
-                        value={tags.find((tag) => tag.id === row.tagId) ?? null}
-                        onChange={(tag) => updateRow(index, { tagId: tag?.id ?? '' })}
-                        keyExtractor={(tag) => tag?.id ?? ''}
-                        accessibilityLabel="Tag for keyword"
-                        renderValue={(tag) => (
-                          <Text numberOfLines={1} style={[styles.optionText, !tag && styles.placeholder]}>
-                            {tag?.name ?? 'Tag…'}
-                          </Text>
-                        )}
-                        renderOption={(tag) => <Text style={styles.optionText}>{tag?.name}</Text>}
-                      />
-                    </View>
-                    <Pressable
-                      accessibilityRole="button"
-                      accessibilityLabel={isLast ? 'Add keyword' : 'Remove keyword'}
-                      onPress={() => setKeywordRows((rows) => (isLast ? [...rows, EMPTY_ROW] : rows.filter((_, i) => i !== index)))}
-                      style={({ pressed }) => [styles.rowButton, pressed && styles.rowButtonPressed]}
-                    >
-                      <PixelIcon name={isLast ? 'Plus' : 'X'} size={ms(16)} />
-                    </Pressable>
-                  </View>
-                );
-              })}
-              <Text style={styles.fieldHint}>If the email subject or body contains a keyword, its tag is applied and AI does not pick tags.</Text>
-            </View>
-          )}
 
           <Button label="Test On A Pasted Email" icon="FlaskConical" variant="secondary" onPress={() => setTestOpen(true)} />
           <Button label={saving ? 'Saving…' : 'Save Listener'} variant="primary" disabled={saving} onPress={handleSave} />
@@ -286,7 +206,7 @@ function ListenerSection({ vaultId, watcher, hasListeners, labels, tags, onChang
         </>
       )}
 
-      {testOpen && <TestExtractSheet guidanceHint={guidanceHint} transactionDay={parsedDay ?? null} tagKeywords={tagKeywords} tags={tags} onClose={() => setTestOpen(false)} />}
+      {testOpen && <TestExtractSheet guidanceHint={guidanceHint} transactionDay={parsedDay ?? null} tags={tags} onClose={() => setTestOpen(false)} />}
     </View>
   );
 }
@@ -331,11 +251,5 @@ const styles = StyleSheet.create({
   fieldHint: { fontFamily: font.body, fontSize: ms(11), lineHeight: ms(15), color: color.onSurfaceVariant },
   optionText: { fontFamily: font.body, fontSize: ms(text.bodySm.fontSize), color: color.onSurface },
   placeholder: { color: color.onSurfaceVariant },
-  keywordRow: { flexDirection: 'row', alignItems: 'center', gap: ms(space[2]) },
-  keywordCell: { flex: 1 },
-  // Matches the Dropdown trigger so the two fields line up.
-  keywordInput: { minHeight: ms(56) },
-  rowButton: { width: ms(44), height: ms(44), alignItems: 'center', justifyContent: 'center', borderWidth: ms(4), borderColor: color.border, backgroundColor: color.surfaceHigh },
-  rowButtonPressed: { backgroundColor: color.surface },
   guidanceInput: { minHeight: ms(96), fontFamily: font.mono, fontSize: ms(12), lineHeight: ms(18) },
 });

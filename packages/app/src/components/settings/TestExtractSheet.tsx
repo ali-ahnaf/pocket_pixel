@@ -1,4 +1,4 @@
-import type { AiExtractResultDto, TagDto, TagKeywordRuleDto } from '@expense-tracker/shared';
+import type { AiExtractResultDto, TagDto } from '@expense-tracker/shared';
 import { useState } from 'react';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { ms } from 'react-native-size-matters';
@@ -18,14 +18,12 @@ export interface TestExtractSheetProps {
   guidanceHint: string;
   /** The transaction day currently typed in the watcher editor, or null when blank. */
   transactionDay: number | null;
-  /** The keyword-to-tag rules currently typed in the watcher editor. */
-  tagKeywords: TagKeywordRuleDto[];
   tags: TagDto[];
   onClose: () => void;
 }
 
 /** Dry-run preview: paste a sample email and see what the AI extractor would resolve it to. Mount to open. */
-export function TestExtractSheet({ guidanceHint, transactionDay, tagKeywords, tags, onClose }: TestExtractSheetProps) {
+export function TestExtractSheet({ guidanceHint, transactionDay, tags, onClose }: TestExtractSheetProps) {
   const [from, setFrom] = useState('');
   const [subject, setSubject] = useState('');
   const [emailDate, setEmailDate] = useState('');
@@ -45,7 +43,7 @@ export function TestExtractSheet({ guidanceHint, transactionDay, tagKeywords, ta
     setResult(null);
     setNeedsAiSetup(false);
     try {
-      const outcome = await aiService.extractTransactionFromEmail({ from, subject, bodyText, emailDate: emailDate.trim() || null }, tags, guidanceHint.trim() || null, transactionDay, tagKeywords);
+      const outcome = await aiService.extractTransactionFromEmail({ from, subject, bodyText, emailDate: emailDate.trim() || null }, tags, guidanceHint.trim() || null, transactionDay);
       if (outcome.status === 'needs-ai-setup') {
         setNeedsAiSetup(true);
         setError(outcome.message);

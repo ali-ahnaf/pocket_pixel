@@ -36,7 +36,6 @@ export class PendingGmailExpenseService {
       subject: row.subject ?? null,
       guidanceHint: row.guidanceHint,
       receivedAt: row.receivedAt ?? row.createdAt.toISOString(),
-      tagIds: [...new Set((row.tagKeywords ?? []).map((rule) => rule.tagId))],
     }));
   }
 
@@ -111,13 +110,9 @@ export class PendingGmailExpenseService {
     return row;
   }
 
-  private async extractFor(
-    userId: string,
-    row: Pick<PendingGmailExpense | VaultGmailWatcher, 'guidanceHint' | 'transactionDay' | 'tagKeywords'>,
-    email: PendingExpenseEmailDto,
-  ): Promise<EmailExtractOutcome> {
+  private async extractFor(userId: string, row: Pick<PendingGmailExpense | VaultGmailWatcher, 'guidanceHint' | 'transactionDay'>, email: PendingExpenseEmailDto): Promise<EmailExtractOutcome> {
     const tags = await this.tags.findManyForUser(userId);
-    return this.ai.extractTransactionFromEmail(email, tags, row.guidanceHint, row.transactionDay, row.tagKeywords);
+    return this.ai.extractTransactionFromEmail(email, tags, row.guidanceHint, row.transactionDay);
   }
 
   /** Soft-deletes the pending row, scoped to `userId`. Used both on successful parse and on dismiss. */

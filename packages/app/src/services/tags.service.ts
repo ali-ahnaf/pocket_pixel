@@ -30,6 +30,11 @@ export class TagsService {
     return this.tags.findManyForUser(userId);
   }
 
+  /** The tags the user attached to transactions most recently. */
+  listRecent(userId: string, limit = 5): Promise<Tag[]> {
+    return this.tags.findRecentlyUsedForUser(userId, limit);
+  }
+
   async listCached(userId: string): Promise<Tag[]> {
     const cached = this.cache.get(userId);
     if (cached && cached.expiresAt > Date.now()) {

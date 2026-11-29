@@ -15,7 +15,6 @@ import { LogResourceSheet } from './LogResourceSheet';
 import { PendingExpenseDetailSheet } from './PendingExpenseDetailSheet';
 import { PixelIcon } from '../PixelIcon';
 import { IconText } from '../IconText';
-import { TagChips } from './TagChips';
 import { toPixelIcon } from '../../lib/iconMapper';
 import { LoadingBar } from '../LoadingBar';
 
@@ -140,7 +139,6 @@ export function PendingExpensesPanel({ vaults, tags, selectedMonth, selectedYear
                     <Badge label={item.vaultName} variant="secondary" icon={toPixelIcon(vault?.icon || 'Briefcase')} style={vaultTint(vault?.backgroundColor)} />
                     {item.receivedAt ? <Badge label={formatDate(toIsoDate(new Date(item.receivedAt)))} icon="Calendar" /> : null}
                   </View>
-                  <TagChips tags={tags.filter((tag) => item.tagIds?.includes(tag.id))} />
                   {item.guidanceHint ? (
                     <Text style={styles.hint} numberOfLines={1}>
                       {item.guidanceHint}

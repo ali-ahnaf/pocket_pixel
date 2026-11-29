@@ -1,7 +1,7 @@
 import type { TagDto, VaultDto } from '@expense-tracker/shared';
 import type { AiCredentialStore } from '../lib/ai/credential-store';
 import type { AnalyticsRepository } from '../repositories/analytics.repository';
-import { applyTransactionDay, matchTagKeywords } from '../lib/ai/gmail-extractor';
+import { applyTransactionDay } from '../lib/ai/gmail-extractor';
 import { recapMonthDue } from '../lib/ai/wizard';
 import { AI_SETUP_MESSAGE, AiService, type OpenRouterClient } from '../services/ai.service';
 
@@ -163,34 +163,34 @@ describe('AiService', () => {
         ],
       });
     });
-  });
 
-  describe('matchTagKeywords', () => {
-    const tagIdSet = new Set(['tag-food', 'tag-fun']);
-    const rules = [
-      { tagId: 'tag-fun', keywords: ['cinema'] },
-      { tagId: 'tag-food', keywords: ['grocer', 'mart'] },
-      { tagId: 'tag-deleted', keywords: ['city'] },
-    ];
+    it('moves a credit card transaction to the billing day, and keeps the email date otherwise', async () => {
+      store.getApiKey.mockResolvedValue('sk-or-key');
+      store.getModel.mockResolvedValue('openai/gpt-4o-mini');
+      const reply = { matched: true, title: 'City Grocers', amount: 450, type: 'expense', tagIds: [], date: '2026-10-12' };
 
-    it('returns every owned tag with a keyword in the subject or body, case-insensitively', () => {
-      expect(matchTagKeywords({ subject: 'CINEMA tickets', bodyText: 'BDT 450 at CITY GROCERS' }, rules, tagIdSet)).toEqual(['tag-fun', 'tag-food']);
-    });
+      client.chat.mockResolvedValue(JSON.stringify({ ...reply, isCreditCard: true }));
+      expect(await service.extractTransactionFromEmail(email, tags, null, 10)).toMatchObject({ status: 'success', parsed: { date: '2026-11-10' } });
 
-    it('returns nothing when no keyword appears', () => {
-      expect(matchTagKeywords({ subject: 'Debit alert', bodyText: 'BDT 450 at PHARMACY' }, rules, tagIdSet)).toEqual([]);
+      client.chat.mockResolvedValue(JSON.stringify({ ...reply, isCreditCard: false }));
+      expect(await service.extractTransactionFromEmail(email, tags, null, 10)).toMatchObject({ status: 'success', parsed: { date: '2026-10-12' } });
     });
   });
 
   describe('applyTransactionDay', () => {
-    it("books on the fixed day of the next month whatever the email's day", () => {
-      expect(applyTransactionDay('2026-10-01', 25)).toBe('2026-11-25');
-      expect(applyTransactionDay('2026-10-31', 25)).toBe('2026-11-25');
-      expect(applyTransactionDay('2026-12-15', 5)).toBe('2027-01-05');
+    it('books on the billing day of the same month when the email is on or before it', () => {
+      expect(applyTransactionDay('2026-10-15', 28)).toBe('2026-10-28');
+      expect(applyTransactionDay('2026-10-28', 28)).toBe('2026-10-28');
     });
 
-    it('clamps a day past the end of a short next month to its last day', () => {
-      expect(applyTransactionDay('2026-01-10', 31)).toBe('2026-02-28');
+    it('books on the billing day of the next month when the email is after it', () => {
+      expect(applyTransactionDay('2026-10-29', 28)).toBe('2026-11-28');
+      expect(applyTransactionDay('2026-12-29', 28)).toBe('2027-01-28');
+    });
+
+    it('clamps a billing day past the end of a short month to its last day', () => {
+      expect(applyTransactionDay('2026-02-10', 31)).toBe('2026-02-28');
+      expect(applyTransactionDay('2026-01-31', 30)).toBe('2026-02-28');
     });
   });
 

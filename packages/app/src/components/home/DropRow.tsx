@@ -1,11 +1,12 @@
 import type { OccurrenceDto, TransactionDto } from '@expense-tracker/shared';
-import { memo } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { memo, useState } from 'react';
+import { Animated, PanResponder, type PanResponderGestureState, Pressable, StyleSheet, Text, View } from 'react-native';
 import { ms } from 'react-native-size-matters';
 import { formatCurrency, formatDate, formatTime } from '../../lib/formatters';
 import { toPixelIcon } from '../../lib/iconMapper';
 import { color, font, shadow, space, text } from '../../theme';
 import { Badge } from '../Badge';
+import { PixelDatePicker } from '../PixelDatePicker';
 import { PixelIcon } from '../PixelIcon';
 import { TagChips, VaultChip } from './TagChips';
 
@@ -45,18 +46,77 @@ function DropBody({ drop, ghost }: { drop: Drop; ghost?: boolean }) {
 
 const amountText = (d: Pick<TransactionDto, 'type' | 'amount'>): string => `${d.type === 'income' ? '+' : '-'}${formatCurrency(d.amount)}`;
 
-export const TransactionRow = memo(function TransactionRow({ tx, onPress }: { tx: TransactionDto; onPress: (tx: TransactionDto) => void }) {
+interface TransactionRowProps {
+  tx: TransactionDto;
+  onPress: (tx: TransactionDto) => void;
+  onDelete: (tx: TransactionDto) => void;
+  onChangeDate: (tx: TransactionDto, date: string) => void;
+}
+
+const ACTION_WIDTH = ms(80);
+
+// The row rests at -ACTION_WIDTH (delete shown), 0, or +ACTION_WIDTH (date picker shown).
+const createSwipe = () => {
+  const translateX = new Animated.Value(0);
+  let offset = 0;
+  const snapTo = (to: number): void => {
+    offset = to;
+    Animated.spring(translateX, { toValue: to, useNativeDriver: true, bounciness: 0 }).start();
+  };
+  const clamp = (dx: number): number => Math.max(-ACTION_WIDTH, Math.min(ACTION_WIDTH, offset + dx));
+  const settle = (_: unknown, g: PanResponderGestureState): void => {
+    const x = clamp(g.dx);
+    snapTo(x > ACTION_WIDTH / 2 ? ACTION_WIDTH : x < -ACTION_WIDTH / 2 ? -ACTION_WIDTH : 0);
+  };
+  // Claim only clear horizontal drags so taps and vertical list scrolling still work.
+  const { panHandlers } = PanResponder.create({
+    onMoveShouldSetPanResponder: (_, g) => Math.abs(g.dx) > 10 && Math.abs(g.dx) > Math.abs(g.dy),
+    onPanResponderMove: (_, g) => translateX.setValue(clamp(g.dx)),
+    onPanResponderRelease: settle,
+    onPanResponderTerminate: settle,
+    onPanResponderTerminationRequest: () => false,
+  });
+  return { translateX, panHandlers, snapTo, isOpen: (): boolean => offset !== 0 };
+};
+
+// Swipe left reveals delete, swipe right reveals the date picker.
+export const TransactionRow = memo(function TransactionRow({ tx, onPress, onDelete, onChangeDate }: TransactionRowProps) {
+  const [{ translateX, panHandlers, snapTo, isOpen }] = useState(createSwipe);
+
+  const handleDateChange = (date: string): void => {
+    snapTo(0);
+    // The picker's "Clear" sends '', but a transaction always needs a date.
+    if (date) onChangeDate(tx, date);
+  };
+
   return (
-    <Pressable accessibilityRole="button" accessibilityLabel={`Edit ${title(tx)}`} onPress={() => onPress(tx)} style={({ pressed }) => [styles.row, styles.committed, pressed && styles.pressed]}>
-      <DropIcon drop={tx} />
-      <DropBody drop={tx} />
-      <View style={styles.side}>
-        <Text style={[styles.amount, tx.type === 'income' ? styles.income : styles.expense]}>{amountText(tx)}</Text>
-        {tx.isTransfer ? <Badge label="Transfer" variant="tertiary" style={styles.badge} /> : null}
-        <Text style={styles.meta}>{formatDate(tx.date)}</Text>
-        <Text style={styles.meta}>{formatTime(tx.updatedAt)}</Text>
+    <View>
+      <View style={[styles.action, styles.actionLeft]}>
+        <PixelDatePicker value={tx.date.split('T')[0]} onChange={handleDateChange} />
       </View>
-    </Pressable>
+      <View style={[styles.action, styles.actionRight]}>
+        <Pressable accessibilityRole="button" accessibilityLabel={`Delete ${title(tx)}`} onPress={() => onDelete(tx)} style={({ pressed }) => [styles.deleteButton, pressed && styles.pressed]}>
+          <PixelIcon name="Trash" size={ms(24)} />
+        </Pressable>
+      </View>
+      <Animated.View style={{ transform: [{ translateX }] }} {...panHandlers}>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={`Edit ${title(tx)}`}
+          onPress={() => (isOpen() ? snapTo(0) : onPress(tx))}
+          style={({ pressed }) => [styles.row, styles.committed, pressed && styles.pressed]}
+        >
+          <DropIcon drop={tx} />
+          <DropBody drop={tx} />
+          <View style={styles.side}>
+            <Text style={[styles.amount, tx.type === 'income' ? styles.income : styles.expense]}>{amountText(tx)}</Text>
+            {tx.isTransfer ? <Badge label="Transfer" variant="tertiary" style={styles.badge} /> : null}
+            <Text style={styles.meta}>{formatDate(tx.date)}</Text>
+            <Text style={styles.meta}>{formatTime(tx.updatedAt)}</Text>
+          </View>
+        </Pressable>
+      </Animated.View>
+    </View>
   );
 });
 
@@ -110,6 +170,10 @@ const styles = StyleSheet.create({
   ghost: { backgroundColor: color.bg, borderStyle: 'dashed', borderColor: color.outlineVariant },
   pressed: { transform: [{ translateY: 1 }] },
   disabled: { opacity: 0.5 },
+  action: { position: 'absolute', top: 0, bottom: 0, width: ACTION_WIDTH, alignItems: 'center', justifyContent: 'center' },
+  actionLeft: { left: 0 },
+  actionRight: { right: 0 },
+  deleteButton: { width: ms(64), height: ms(64), alignItems: 'center', justifyContent: 'center', backgroundColor: color.errorContainer, borderWidth: ms(4), borderColor: color.border },
   icon: { width: ms(40), height: ms(40), alignItems: 'center', justifyContent: 'center', borderWidth: ms(2), borderColor: color.border },
   iconGhost: { borderStyle: 'dashed', borderColor: color.outline, opacity: 0.5 },
   iconIncome: { backgroundColor: color.primaryContainer },

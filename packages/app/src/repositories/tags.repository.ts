@@ -17,6 +17,22 @@ export class TagsRepository {
     return this.repo.find({ where: { userId }, order: { name: 'ASC' } });
   }
 
+  /** Tags ordered by when they were last attached to a live transaction, newest first. */
+  findRecentlyUsedForUser(userId: string, limit: number): Promise<Tag[]> {
+    return this.repo
+      .createQueryBuilder('t')
+      .innerJoin('t.transactionTags', 'tt')
+      .innerJoin('tt.transaction', 'e')
+      .where('t.userId = :userId', { userId })
+      .andWhere('tt.deletedAt IS NULL')
+      .andWhere('e.deletedAt IS NULL')
+      .addSelect('MAX(tt.createdAt)', 'lastUsed')
+      .groupBy('t.id')
+      .orderBy('lastUsed', 'DESC')
+      .limit(limit)
+      .getMany();
+  }
+
   findOneForUser(userId: string, id: string): Promise<Tag | null> {
     return this.repo.findOneBy({ userId, id });
   }

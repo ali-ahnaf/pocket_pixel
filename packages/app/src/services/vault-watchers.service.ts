@@ -1,9 +1,8 @@
 import { SetVaultGmailWatcherInput, VaultGmailWatcherDto } from '@expense-tracker/shared';
 import { AppError } from '../errors/app-error';
 import { VaultGmailWatchersRepository } from '../repositories/vault-gmail-watchers.repository';
-import { TagsRepository } from '../repositories/tags.repository';
 import { VaultsRepository } from '../repositories/vaults.repository';
-import { tagsRepository, vaultGmailWatchersRepository, vaultsRepository } from '../repositories';
+import { vaultGmailWatchersRepository, vaultsRepository } from '../repositories';
 import { logger } from '.';
 
 /**
@@ -16,7 +15,6 @@ export class VaultWatchersService {
   constructor(
     private readonly watchers: VaultGmailWatchersRepository = vaultGmailWatchersRepository,
     private readonly vaults: VaultsRepository = vaultsRepository,
-    private readonly tags: TagsRepository = tagsRepository,
   ) {}
 
   /** Lists the user's watchers, joined to their vault names for the settings UI. */
@@ -33,7 +31,6 @@ export class VaultWatchersService {
       subjectFilter: watcher.subjectFilter,
       guidanceHint: watcher.guidanceHint,
       transactionDay: watcher.transactionDay,
-      tagKeywords: watcher.tagKeywords,
     }));
   }
 
@@ -48,21 +45,14 @@ export class VaultWatchersService {
       throw new AppError('Transaction day must be a whole number from 1 to 31', 400);
     }
 
-    const [existing, tags] = await Promise.all([watcherId ? this.watchers.findOneForUser(userId, watcherId) : null, this.tags.findManyForUser(userId)]);
+    const existing = watcherId ? await this.watchers.findOneForUser(userId, watcherId) : null;
     if (watcherId && existing?.vaultId !== vaultId) throw new AppError('Listener not found', 404);
-    const tagIds = new Set(tags.map((tag) => tag.id));
     const watcher = existing ?? this.watchers.createEntity({ userId, vaultId });
     watcher.gmailLabelId = input.gmailLabelId;
     watcher.gmailLabelName = input.gmailLabelName ?? null;
     watcher.subjectFilter = input.subjectFilter?.trim() || null;
     watcher.guidanceHint = input.guidanceHint?.trim() || null;
     watcher.transactionDay = input.transactionDay ?? null;
-    // Store only tags the user owns, with lowercased keywords, so matching at parse time is a plain substring check.
-    const tagKeywords = (input.tagKeywords ?? [])
-      .filter((rule) => tagIds.has(rule.tagId))
-      .map((rule) => ({ tagId: rule.tagId, keywords: [...new Set(rule.keywords.map((keyword) => keyword.trim().toLowerCase()).filter(Boolean))] }))
-      .filter((rule) => rule.keywords.length > 0);
-    watcher.tagKeywords = tagKeywords.length > 0 ? tagKeywords : null;
 
     await this.watchers.save(watcher);
     logger.info('Saved vault Gmail watcher', { userId, vaultId, watcherId: watcher.id, gmailLabelId: input.gmailLabelId });
@@ -76,7 +66,6 @@ export class VaultWatchersService {
       subjectFilter: watcher.subjectFilter,
       guidanceHint: watcher.guidanceHint,
       transactionDay: watcher.transactionDay,
-      tagKeywords: watcher.tagKeywords,
     };
   }
 
