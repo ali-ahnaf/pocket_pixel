@@ -82,6 +82,21 @@ const vaultWindow = (kind) =>
     note(`Checks for new ${kind === 'sms' ? 'texts' : 'mail'} each time you open the app`) +
     vault('Main Stash', `<span class="hint">No listener yet. Pick a ${kind === 'sms' ? 'sender' : 'Gmail label'} to start logging this vault's bank ${kind === 'sms' ? 'texts' : 'emails'}.</span>`));
 
+// Animated steps are rendered one screenshot per 0.1 s: build.mjs opens demo.html#<scene>/<step>/<frame>, so T is the time in seconds.
+const T = (+location.hash.split('/')[2] || 0) / 10;
+// Pixel stars that drift down and twinkle. The positions come from a fixed seed, so every frame agrees.
+const starfield = () => {
+  let r = 7;
+  const rnd = () => (r = (r * 1103515245 + 12345) % 2147483648) / 2147483648;
+  return Array.from({ length: 45 }, (_, i) => {
+    const size = [2, 4, 6][Math.floor(rnd() * 3)];
+    const x = Math.floor(rnd() * 96) * 4;
+    const y = (rnd() * 844 + size * 12 * T) % 844; // bigger stars are closer, so they move faster
+    const lit = Math.floor(T * 2 + i) % 3 !== 0;
+    return `<div style="position:absolute;left:${x}px;top:${Math.floor(y)}px;width:${size}px;height:${size}px;background:#e9d8ff;opacity:${lit ? 0.85 : 0.3}"></div>`;
+  }).join('');
+};
+
 const screens = {
   home: () => frame('../mock-screens/home.html'),
   stats: () => frame('../mock-screens/stats.html'),
@@ -249,6 +264,20 @@ const screens = {
   'table-menu': () => frame('../mock-screens/table-menu.html'),
   // x and y are the horizontal scroll of the table and the vertical scroll of the page (see table-view.html).
   'table-view': (s) => frame(`../mock-screens/table-view.html?x=${s.x ?? 0}&y=${s.y ?? 0}`),
+  // Title card for the trailer, same night-sky colours as banner.html. `text` is the line under the name.
+  'trailer-title': (s) =>
+    `<div class="layer" style="display:flex;flex-direction:column;align-items:center;justify-content:center;gap:22px;background:linear-gradient(180deg,#1a1038 0%,#2d1b5e 50%,#6b3fa0 100%)">` +
+    starfield() +
+    `<div style="background:#2a1a3a;border:6px solid #0e0e10;box-shadow:6px 6px 0 rgba(0,0,0,.5);padding:12px 24px"><span style="font:800 38px/1 'Anybody',sans-serif;color:#f4ecd8;text-shadow:3px 3px 0 #000">POCKET PIXEL</span></div>` +
+    `<span style="font:800 15px/24px 'Anybody',sans-serif;color:#a5d655;text-align:center;text-shadow:2px 2px 0 #000;padding:0 24px">${s.text}</span></div>`,
+  'trailer-private': () =>
+    `<div class="page-pad" style="justify-content:center;height:100%;box-sizing:border-box">` +
+    win('◆', 'Your Data, Your Phone',
+      note('All data lives in SQLite on this device', true) +
+      note('No server and no account', true) +
+      note('Gmail is read-only', true) +
+      note('AI is optional and uses your own OpenRouter key', true)) +
+    `</div>`,
 };
 
 const [sceneId, idx] = location.hash.slice(1).split('/');

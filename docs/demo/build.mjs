@@ -17,27 +17,30 @@ const only = process.argv.slice(2).find((a) => !a.startsWith('--'));
 const page = pathToFileURL(join(dir, 'demo.html')).href;
 const work = mkdtempSync(join(tmpdir(), 'pocket-pixel-demo-'));
 
+// --allow-file-access-from-files lets demo.html edit the mock iframes (the "new transaction" row).
+const shot = (png, hash) =>
+  execFileSync(
+    chrome,
+    [
+      '--headless=new',
+      '--disable-gpu',
+      '--hide-scrollbars',
+      '--allow-file-access-from-files',
+      '--force-device-scale-factor=1',
+      '--window-size=390,844',
+      '--virtual-time-budget=4000',
+      `--screenshot=${png}`,
+      `${page}#${hash}`,
+    ],
+    { stdio: 'ignore' },
+  );
+
 for (const scene of SCENES.filter((s) => !only || s.id === only)) {
   const lines = [];
   const pngs = [];
   scene.steps.forEach((step, i) => {
     const png = join(work, `${scene.id}-${i}.png`);
-    // --allow-file-access-from-files lets demo.html edit the mock iframes (the "new transaction" row).
-    execFileSync(
-      chrome,
-      [
-        '--headless=new',
-        '--disable-gpu',
-        '--hide-scrollbars',
-        '--allow-file-access-from-files',
-        '--force-device-scale-factor=1',
-        '--window-size=390,844',
-        '--virtual-time-budget=4000',
-        `--screenshot=${png}`,
-        `${page}#${scene.id}/${i}`,
-      ],
-      { stdio: 'ignore' },
-    );
+    shot(png, `${scene.id}/${i}`);
     lines.push(`file '${png}'`, `duration ${step.ms / 1000}`);
     pngs.push(png);
   });
@@ -69,7 +72,16 @@ for (const scene of SCENES.filter((s) => !only || s.id === only)) {
   if (existsSync(audio)) {
     // Step lengths are stretched by voiceover.py so each spoken line fits.
     const ms = JSON.parse(readFileSync(join(dir, 'out', 'audio', 'timings.json'), 'utf8'))[scene.id];
-    const mp4List = pngs.flatMap((png, i) => [`file '${png}'`, `duration ${ms[i] / 1000}`]);
+    // A step with `anim: true` gets one screenshot per 0.1 s (demo.html reads the frame number from the hash). The GIF keeps its still.
+    const mp4List = pngs.flatMap((png, i) => {
+      if (!scene.steps[i].anim) return [`file '${png}'`, `duration ${ms[i] / 1000}`];
+      const n = Math.ceil(ms[i] / 100);
+      return Array.from({ length: n }, (_, k) => {
+        const frame = join(work, `${scene.id}-${i}-${k}.png`);
+        shot(frame, `${scene.id}/${i}/${k}`);
+        return [`file '${frame}'`, `duration ${k === n - 1 ? (ms[i] - k * 100) / 1000 : 0.1}`];
+      }).flat();
+    });
     mp4List.push(mp4List[mp4List.length - 2]);
     const listMp4 = join(work, `${scene.id}-voice.txt`);
     writeFileSync(listMp4, mp4List.join('\n'));
