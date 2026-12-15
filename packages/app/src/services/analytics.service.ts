@@ -1,5 +1,8 @@
-import { AnalyticsRepository, AnalyticsRow } from '../repositories/analytics.repository';
+import { AnalyticsRepository, AnalyticsRow, DateRange } from '../repositories/analytics.repository';
 import { analyticsRepository } from '../repositories';
+
+// Enough to cover every tag a person plausibly uses in a month.
+const TAG_SPEND_LIMIT = 50;
 
 /**
  * Read-only spending analytics. The repository is injected (defaults to the
@@ -22,5 +25,15 @@ export class AnalyticsService {
 
   tags(userId: string, year: number, vaultIds?: string[]): Promise<AnalyticsRow[]> {
     return this.analytics.tagsByYear(userId, year, vaultIds);
+  }
+
+  /** Expense total per tag in the range, biggest first. */
+  tagSpend(userId: string, range: DateRange): Promise<{ tag: string; total: number; count: number }[]> {
+    return this.analytics.tagTotals(userId, range, 'expense', TAG_SPEND_LIMIT);
+  }
+
+  /** Expense total per vault in the range, next to its monthly budget. */
+  vaultSpend(userId: string, range: DateRange): Promise<{ vault: string; monthlyBudget: number | null; spent: number }[]> {
+    return this.analytics.vaultSpend(userId, range);
   }
 }
