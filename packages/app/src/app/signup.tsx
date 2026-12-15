@@ -132,12 +132,6 @@ export default function SignUpScreen() {
         {errors.form && <Text style={styles.formError}>{errors.form}</Text>}
 
         <Button label="Begin Adventure" variant="secondary" size="lg" disabled={loading} onPress={handleSubmit} />
-
-        <View style={styles.divider}>
-          <View style={styles.dividerLine} />
-          <Text style={styles.dividerText}>Or</Text>
-          <View style={styles.dividerLine} />
-        </View>
       </AuthCard>
 
       <AuthSwitchLink inline prompt="Already an adventurer?" label="Sign In" onPress={() => router.replace('/signin')} />
@@ -173,8 +167,4 @@ const styles = StyleSheet.create({
   avatarName: { fontFamily: font.body, fontSize: ms(text.bodySm.fontSize), lineHeight: ms(text.bodySm.lineHeight), color: color.onSurfaceVariant, marginTop: ms(2) },
   changeText: { fontFamily: font.body, fontSize: ms(text.bodySm.fontSize), color: color.primary, textDecorationLine: 'underline', paddingHorizontal: ms(space[2]) },
   formError: { fontFamily: font.body, fontSize: ms(text.bodySm.fontSize), lineHeight: ms(text.bodySm.lineHeight), color: color.error, textAlign: 'center' },
-  divider: { flexDirection: 'row', alignItems: 'center', gap: ms(space[3]), paddingVertical: ms(space[1]) },
-  // Uniform border on a zero-height view: iOS ignores dashed style on a single side.
-  dividerLine: { flex: 1, height: 0, borderWidth: ms(2), borderStyle: 'dashed', borderColor: color.outlineVariant },
-  dividerText: { fontFamily: font.mono, fontSize: ms(10), color: color.outline, letterSpacing: 2, textTransform: 'uppercase' },
 });
