@@ -168,7 +168,7 @@ describe('compileTemplate', () => {
 
 describe('suggestPlaceholders', () => {
   const EBL =
-    'Thank you for banking with Eastern Bank PLC. From Account/Card Number 106144***5681 Account/Card Holder Name AM ALI AHNAF Transfer Amount 4609 Transaction Currency BDT Transaction Date & Time 2026-12-14 11:04:18 Transaction Type Bills Pay - WASA';
+    'Thank you for banking with Eastern Bank PLC. From Account/Card Number 123456***4321 Account/Card Holder Name JOHN DOE Transfer Amount 4609 Transaction Currency BDT Transaction Date & Time 2026-12-14 11:04:18 Transaction Type Bills Pay - WASA';
 
   const apply = (body: string): string => {
     const suggestions = suggestPlaceholders(body);
@@ -177,7 +177,7 @@ describe('suggestPlaceholders', () => {
 
   it('finds the amount, date and card digits in a table email', () => {
     expect(suggestPlaceholders(EBL).map((s) => [s.token, s.value, s.dateFormat])).toEqual([
-      ['{card_last4}', '5681', undefined],
+      ['{card_last4}', '4321', undefined],
       ['{amount}', '4609', undefined],
       ['{date}', '2026-12-14', 'YMD'],
     ]);
