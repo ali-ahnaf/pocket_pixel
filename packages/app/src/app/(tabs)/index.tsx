@@ -5,8 +5,9 @@ import { Alert, FlatList, type ListRenderItem, Pressable, RefreshControl, StyleS
 import { ms } from 'react-native-size-matters';
 import { AppBar } from '../../components/AppBar';
 import { AdjustBalanceSheet } from '../../components/home/AdjustBalanceSheet';
-import { OccurrenceRow, TransactionRow } from '../../components/home/DropRow';
+import { DayHeader, OccurrenceRow, TransactionRow } from '../../components/home/DropRow';
 import { EditTransactionSheet } from '../../components/home/EditTransactionSheet';
+import { DropToolButton } from '../../components/home/DropToolButton';
 import { FilterButton, FilterOption } from '../../components/home/FilterButton';
 import { LogResourceSheet } from '../../components/home/LogResourceSheet';
 import { MonthSelector } from '../../components/home/MonthSelector';
@@ -17,12 +18,21 @@ import { logger, recurringService, tagsService, transactionsService, vaultsServi
 import { color, font, shadow, gutter, space, text } from '../../theme';
 import { PixelIcon } from '../../components/PixelIcon';
 
-type DropItem = { kind: 'tx'; tx: TransactionDto } | { kind: 'occ'; occ: OccurrenceDto };
+type DropItem = { kind: 'tx'; tx: TransactionDto } | { kind: 'occ'; occ: OccurrenceDto } | { kind: 'day'; day: string; total: number };
 type Searchable = Pick<TransactionDto, 'title' | 'vault' | 'tags'>;
 
 const occKey = (o: OccurrenceDto): string => `${o.recurringId}:${o.date}`;
-const keyExtractor = (item: DropItem): string => (item.kind === 'tx' ? item.tx.id : occKey(item.occ));
-const Separator = () => <View style={styles.separator} />;
+const keyExtractor = (item: DropItem): string => (item.kind === 'tx' ? item.tx.id : item.kind === 'occ' ? occKey(item.occ) : `day:${item.day}`);
+const dayOf = (item: Exclude<DropItem, { kind: 'day' }>): string => (item.kind === 'tx' ? item.tx.date : item.occ.date).slice(0, 10);
+// A day heading sits closer to its own rows than to the previous group.
+const Separator = ({ leadingItem }: { leadingItem?: DropItem }) => <View style={leadingItem?.kind === 'day' ? styles.headerSeparator : styles.separator} />;
+
+const SORT_OPTIONS = [
+  { label: 'Newest first', field: 'date', order: 'desc' },
+  { label: 'Oldest first', field: 'date', order: 'asc' },
+  { label: 'Largest first', field: 'amount', order: 'desc' },
+  { label: 'Smallest first', field: 'amount', order: 'asc' },
+] as const;
 
 const filterLabel = (selected: string[], items: { id: string; name: string }[], all: string, plural: string): string =>
   selected.length === 0 ? all : selected.length === 1 ? (items.find((i) => i.id === selected[0])?.name ?? all) : `${selected.length} ${plural}`;
@@ -45,6 +55,8 @@ export default function Home() {
   const [searchQuery, setSearchQuery] = useState('');
   const [sortOrder, setSortOrder] = useState<'desc' | 'asc'>('desc');
   const [sortField, setSortField] = useState<'date' | 'amount'>('date');
+  const [isSearchOpen, setIsSearchOpen] = useState(false);
+  const [isFiltersOpen, setIsFiltersOpen] = useState(false);
   const [applyingKey, setApplyingKey] = useState<string | null>(null);
   const [refreshing, setRefreshing] = useState(false);
   const [gmailRefreshKey, setGmailRefreshKey] = useState(0);
@@ -122,18 +134,38 @@ export default function Home() {
     };
   }, [transactions, occurrences, vaultFilter, selectedTagFilter, searchQuery, sortOrder, sortField]);
 
-  const items = useMemo<DropItem[]>(
-    () => [...filteredDrops.map((tx): DropItem => ({ kind: 'tx', tx })), ...filteredOccurrences.map((occ): DropItem => ({ kind: 'occ', occ }))],
-    [filteredDrops, filteredOccurrences],
-  );
+  // Sorted by date: one heading per day with that day's net total. Sorted by amount the days are not contiguous, so the list stays flat and rows show their own date.
+  const groupByDay = sortField === 'date';
+  const items = useMemo<DropItem[]>(() => {
+    const rows = [...filteredDrops.map((tx): DropItem => ({ kind: 'tx', tx })), ...filteredOccurrences.map((occ): DropItem => ({ kind: 'occ', occ }))];
+    if (!groupByDay) return rows;
+    // Stable sort: transactions keep their order within a day and ghost entries land on their own day.
+    const dated = (rows as Exclude<DropItem, { kind: 'day' }>[]).sort((a, b) => (sortOrder === 'desc' ? dayOf(b).localeCompare(dayOf(a)) : dayOf(a).localeCompare(dayOf(b))));
+    const grouped: DropItem[] = [];
+    let current: Extract<DropItem, { kind: 'day' }> | null = null;
+    for (const row of dated) {
+      if (current?.day !== dayOf(row)) {
+        current = { kind: 'day', day: dayOf(row), total: 0 };
+        grouped.push(current);
+      }
+      if (row.kind === 'tx') current.total += row.tx.type === 'income' ? row.tx.amount : -row.tx.amount;
+      grouped.push(row);
+    }
+    return grouped;
+  }, [filteredDrops, filteredOccurrences, groupByDay, sortOrder]);
 
   const netYield = totalIncome - totalExpenses;
-  const budgetProgress = totalIncome > 0 ? Math.min((totalExpenses / totalIncome) * 100, 100) : 0;
   const selectedVaults = vaultFilter.length === 0 ? vaults : vaults.filter((v) => vaultFilter.includes(v.id));
   // monthlyBudget is a SQLite decimal and can come back as a string, so coerce before summing.
   const totalBudget = selectedVaults.reduce((sum, v) => sum + (Number(v.monthlyBudget) || 0), 0);
   const usagePercent = totalBudget > 0 ? Math.min((vaultsSpent / totalBudget) * 100, 100) : 0;
   const normalizedSearch = searchQuery.trim();
+
+  // Hiding the field also drops the query, so no invisible filter keeps hiding rows.
+  const toggleSearch = (): void => {
+    if (isSearchOpen) setSearchQuery('');
+    setIsSearchOpen((open) => !open);
+  };
 
   const handleNetYieldPress = (): void => {
     if (vaultFilter.length !== 1) {
@@ -181,12 +213,14 @@ export default function Home() {
 
   const renderItem = useCallback<ListRenderItem<DropItem>>(
     ({ item }) =>
-      item.kind === 'tx' ? (
-        <TransactionRow tx={item.tx} onPress={setEditingTransaction} onDelete={handleDelete} onChangeDate={handleChangeDate} />
+      item.kind === 'day' ? (
+        <DayHeader day={item.day} total={item.total} />
+      ) : item.kind === 'tx' ? (
+        <TransactionRow tx={item.tx} onPress={setEditingTransaction} onDelete={handleDelete} onChangeDate={handleChangeDate} showDate={!groupByDay} />
       ) : (
-        <OccurrenceRow occ={item.occ} isApplying={applyingKey === occKey(item.occ)} onApply={handleApply} onSkip={handleSkip} />
+        <OccurrenceRow occ={item.occ} isApplying={applyingKey === occKey(item.occ)} onApply={handleApply} onSkip={handleSkip} showDate={!groupByDay} />
       ),
-    [applyingKey, handleApply, handleSkip, handleDelete, handleChangeDate],
+    [applyingKey, groupByDay, handleApply, handleSkip, handleDelete, handleChangeDate],
   );
 
   const header = (
@@ -205,113 +239,118 @@ export default function Home() {
         totalIncome={totalIncome}
         totalExpenses={totalExpenses}
         netYield={netYield}
-        budgetProgress={budgetProgress}
         totalBudget={totalBudget}
         usagePercent={usagePercent}
+        budgetLeft={totalBudget - vaultsSpent}
         onNetYieldPress={handleNetYieldPress}
       />
 
-      <View style={styles.dropsCard}>
+      <View style={styles.drops}>
         <View style={styles.dropsHeader}>
           <Text style={styles.dropsTitle} accessibilityRole="header">
-            Recent Drops
+            Drops
           </Text>
-          <View style={styles.sortRow}>
-            <FilterButton label={sortField === 'date' ? 'Date' : 'Amount'} accessibilityLabel="Choose sort field" style={styles.sortButton}>
+          <View style={styles.tools}>
+            <DropToolButton icon="Search" accessibilityLabel={isSearchOpen ? 'Hide search' : 'Show search'} active={isSearchOpen} onPress={toggleSearch} />
+            <DropToolButton
+              icon="Filter"
+              label="Filters"
+              badge={vaultFilter.length + selectedTagFilter.length}
+              accessibilityLabel={isFiltersOpen ? 'Hide filters' : 'Show filters'}
+              active={isFiltersOpen}
+              onPress={() => setIsFiltersOpen((open) => !open)}
+            />
+            <FilterButton label="Sort drops" icon="ArrowUpDown">
               {(close) =>
-                (['date', 'amount'] as const).map((field) => (
+                SORT_OPTIONS.map((option) => (
                   <FilterOption
-                    key={field}
-                    label={field === 'date' ? 'Date' : 'Amount'}
-                    selected={sortField === field}
+                    key={option.label}
+                    label={option.label}
+                    selected={sortField === option.field && sortOrder === option.order}
                     onPress={() => {
-                      setSortField(field);
+                      setSortField(option.field);
+                      setSortOrder(option.order);
                       close();
                     }}
                   />
                 ))
               }
             </FilterButton>
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel={sortField === 'date' ? 'Sort by date' : 'Sort by amount'}
-              accessibilityHint={sortField === 'date' ? (sortOrder === 'desc' ? 'Newest first' : 'Oldest first') : sortOrder === 'desc' ? 'Largest first' : 'Smallest first'}
-              hitSlop={8}
-              onPress={() => setSortOrder((o) => (o === 'desc' ? 'asc' : 'desc'))}
-              style={({ pressed }) => [styles.sortButton, styles.orderButton, pressed && styles.pressed]}
-            >
-              <View style={sortOrder === 'asc' && styles.flipped}>
-                <PixelIcon name="ChevronDown" size={ms(16)} />
-              </View>
-            </Pressable>
           </View>
         </View>
 
-        <View style={styles.search}>
-          <PixelIcon name="Search" size={ms(16)} />
-          <TextInput
-            accessibilityLabel="Search transactions"
-            placeholder="SEARCH DROPS..."
-            placeholderTextColor={color.outline}
-            selectionColor={color.primary}
-            value={searchQuery}
-            onChangeText={setSearchQuery}
-            returnKeyType="search"
-            style={styles.searchInput}
-          />
-          {searchQuery ? (
-            <Pressable accessibilityRole="button" accessibilityLabel="Clear search" hitSlop={12} onPress={() => setSearchQuery('')}>
-              <PixelIcon name="X" size={ms(16)} />
-            </Pressable>
-          ) : null}
-        </View>
+        {isSearchOpen ? (
+          <View style={styles.search}>
+            <View style={styles.searchIcon}>
+              <PixelIcon name="Search" size={ms(18)} />
+            </View>
+            <TextInput
+              autoFocus
+              accessibilityLabel="Search transactions"
+              placeholder="SEARCH DROPS..."
+              placeholderTextColor={color.outline}
+              selectionColor={color.primary}
+              value={searchQuery}
+              onChangeText={setSearchQuery}
+              returnKeyType="search"
+              style={styles.searchInput}
+            />
+            {searchQuery ? (
+              <Pressable accessibilityRole="button" accessibilityLabel="Clear search" hitSlop={12} onPress={() => setSearchQuery('')}>
+                <PixelIcon name="X" size={ms(16)} />
+              </Pressable>
+            ) : null}
+          </View>
+        ) : null}
 
-        <View style={styles.filters}>
-          <FilterButton label={filterLabel(vaultFilter, vaults, 'All Vaults', 'Vaults')} style={styles.flex}>
-            {(close) => (
-              <>
-                <FilterOption
-                  label="All Vaults"
-                  selected={vaultFilter.length === 0}
-                  onPress={() => {
-                    setSelectedVaultFilter([]);
-                    close();
-                  }}
-                />
-                {vaults.map((v) => (
+        {isFiltersOpen ? (
+          <View style={styles.filters}>
+            <FilterButton label={filterLabel(vaultFilter, vaults, 'All Vaults', 'Vaults')} style={styles.flex}>
+              {(close) => (
+                <>
                   <FilterOption
-                    key={v.id}
-                    label={v.name}
-                    selected={vaultFilter.includes(v.id)}
-                    onPress={() => setSelectedVaultFilter((prev) => ((prev ?? []).includes(v.id) ? (prev ?? []).filter((id) => id !== v.id) : [...(prev ?? []), v.id]))}
+                    label="All Vaults"
+                    selected={vaultFilter.length === 0}
+                    onPress={() => {
+                      setSelectedVaultFilter([]);
+                      close();
+                    }}
                   />
-                ))}
-              </>
-            )}
-          </FilterButton>
-          <FilterButton label={filterLabel(selectedTagFilter, tags, 'All Tags', 'Tags')} style={styles.flex}>
-            {(close) => (
-              <>
-                <FilterOption
-                  label="All Tags"
-                  selected={selectedTagFilter.length === 0}
-                  onPress={() => {
-                    setSelectedTagFilter([]);
-                    close();
-                  }}
-                />
-                {tags.map((t) => (
+                  {vaults.map((v) => (
+                    <FilterOption
+                      key={v.id}
+                      label={v.name}
+                      selected={vaultFilter.includes(v.id)}
+                      onPress={() => setSelectedVaultFilter((prev) => ((prev ?? []).includes(v.id) ? (prev ?? []).filter((id) => id !== v.id) : [...(prev ?? []), v.id]))}
+                    />
+                  ))}
+                </>
+              )}
+            </FilterButton>
+            <FilterButton label={filterLabel(selectedTagFilter, tags, 'All Tags', 'Tags')} style={styles.flex}>
+              {(close) => (
+                <>
                   <FilterOption
-                    key={t.id}
-                    label={t.name}
-                    selected={selectedTagFilter.includes(t.id)}
-                    onPress={() => setSelectedTagFilter((prev) => (prev.includes(t.id) ? prev.filter((id) => id !== t.id) : [...prev, t.id]))}
+                    label="All Tags"
+                    selected={selectedTagFilter.length === 0}
+                    onPress={() => {
+                      setSelectedTagFilter([]);
+                      close();
+                    }}
                   />
-                ))}
-              </>
-            )}
-          </FilterButton>
-        </View>
+                  {tags.map((t) => (
+                    <FilterOption
+                      key={t.id}
+                      label={t.name}
+                      selected={selectedTagFilter.includes(t.id)}
+                      onPress={() => setSelectedTagFilter((prev) => (prev.includes(t.id) ? prev.filter((id) => id !== t.id) : [...prev, t.id]))}
+                    />
+                  ))}
+                </>
+              )}
+            </FilterButton>
+          </View>
+        ) : null}
       </View>
     </View>
   );
@@ -381,18 +420,25 @@ const styles = StyleSheet.create({
   content: { padding: ms(space[3]), paddingHorizontal: ms(gutter), paddingBottom: ms(96) },
   header: { gap: ms(space[4]), marginBottom: ms(space[3]) },
   separator: { height: ms(space[3]) },
+  headerSeparator: { height: ms(space[2]) },
   flex: { flex: 1 },
-  pressed: { transform: [{ translateY: 1 }] },
-  dropsCard: { backgroundColor: color.surface, borderWidth: ms(4), borderColor: color.border, padding: ms(space[4]), gap: ms(space[4]), boxShadow: shadow.card },
-  dropsHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', borderBottomWidth: ms(4), borderColor: color.border, paddingBottom: ms(space[2]) },
-  dropsTitle: { fontFamily: font.mono, fontSize: ms(text.labelCaps.fontSize), lineHeight: ms(16), color: color.outline, textTransform: 'uppercase' },
-  sortRow: { flexDirection: 'row', gap: ms(space[2]) },
-  sortButton: { width: ms(80), minHeight: ms(28) },
-  orderButton: { alignItems: 'center', justifyContent: 'center', backgroundColor: color.bg, borderWidth: ms(2), borderColor: color.border },
-  flipped: { transform: [{ rotate: '180deg' }] },
-  search: { flexDirection: 'row', alignItems: 'center', gap: ms(space[2]), paddingHorizontal: ms(space[2]), backgroundColor: color.bg, borderWidth: ms(2), borderColor: color.border },
-  searchInput: { flex: 1, minHeight: ms(36), fontFamily: font.mono, fontSize: ms(10), color: color.onSurface },
-  filters: { flexDirection: 'row', gap: ms(space[2]) },
+  drops: { gap: ms(space[3]) },
+  dropsHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: ms(space[2]) },
+  dropsTitle: { flexShrink: 1, fontFamily: font.heading, fontSize: ms(text.headlineMd.fontSize), lineHeight: ms(text.headlineMd.lineHeight), color: color.onSurface, textTransform: 'uppercase' },
+  tools: { flexDirection: 'row', gap: ms(space[2]) },
+  search: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: ms(space[3]),
+    paddingHorizontal: ms(space[4]),
+    backgroundColor: color.surfaceLowest,
+    borderWidth: ms(4),
+    borderColor: color.border,
+    boxShadow: shadow.input,
+  },
+  searchIcon: { opacity: 0.6 },
+  searchInput: { flex: 1, minHeight: ms(44), fontFamily: font.mono, fontSize: ms(12), letterSpacing: 0.7, color: color.onSurface, textTransform: 'uppercase' },
+  filters: { flexDirection: 'row', gap: ms(space[2]), padding: ms(space[3]), backgroundColor: color.surface, borderWidth: ms(4), borderColor: color.border, boxShadow: shadow.card },
   skeletonList: { gap: ms(space[3]) },
   skeletonRow: { flexDirection: 'row', alignItems: 'center', gap: ms(space[4]), padding: ms(space[3]), backgroundColor: color.bg, borderWidth: ms(4), borderColor: color.border },
   skeletonIcon: { width: ms(40), height: ms(40), backgroundColor: color.surfaceHighest, borderWidth: ms(2), borderColor: color.border },

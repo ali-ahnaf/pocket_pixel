@@ -3,34 +3,41 @@ import { Pressable, ScrollView, StyleProp, StyleSheet, Text, ViewStyle } from 'r
 import { ms } from 'react-native-size-matters';
 import { BottomSheetModal } from '../BottomSheetModal';
 import { color, font, space } from '../../theme';
-import { PixelIcon } from '../PixelIcon';
+import { PixelIcon, type PixelIconName } from '../PixelIcon';
+import { DropToolButton } from './DropToolButton';
 
 export interface FilterButtonProps {
   label: string;
   accessibilityLabel?: string;
   style?: StyleProp<ViewStyle>;
+  /** Renders a square icon button instead of the label trigger. label then only names the button for screen readers. */
+  icon?: PixelIconName;
   /** Sheet content, usually FilterOption rows. Gets close() so single-choice rows can dismiss the sheet. */
   children: (close: () => void) => ReactNode;
 }
 
 // Compact pixel trigger for the drop filters and sort field. The web popover opens as a bottom sheet here.
-export function FilterButton({ label, accessibilityLabel, style, children }: FilterButtonProps) {
+export function FilterButton({ label, accessibilityLabel, style, icon, children }: FilterButtonProps) {
   const [isOpen, setIsOpen] = useState(false);
   return (
     <>
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel={accessibilityLabel ?? label}
-        accessibilityState={{ expanded: isOpen }}
-        hitSlop={8}
-        onPress={() => setIsOpen(true)}
-        style={({ pressed }) => [styles.trigger, pressed && styles.pressed, style]}
-      >
-        <Text style={styles.label} numberOfLines={1}>
-          {label}
-        </Text>
-        <PixelIcon name="ChevronDown" size={ms(16)} />
-      </Pressable>
+      {icon ? (
+        <DropToolButton icon={icon} accessibilityLabel={accessibilityLabel ?? label} active={isOpen} onPress={() => setIsOpen(true)} />
+      ) : (
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={accessibilityLabel ?? label}
+          accessibilityState={{ expanded: isOpen }}
+          hitSlop={8}
+          onPress={() => setIsOpen(true)}
+          style={({ pressed }) => [styles.trigger, pressed && styles.pressed, style]}
+        >
+          <Text style={styles.label} numberOfLines={1}>
+            {label}
+          </Text>
+          <PixelIcon name="ChevronDown" size={ms(16)} />
+        </Pressable>
+      )}
       {isOpen ? <BottomSheetModal onClose={() => setIsOpen(false)}>{(close) => <ScrollView style={styles.list}>{children(close)}</ScrollView>}</BottomSheetModal> : null}
     </>
   );

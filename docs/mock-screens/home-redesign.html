@@ -1,0 +1,1322 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Pocket Pixel: home redesign, 3 variations</title>
+    <style>
+      /* Fonts load from ./fonts when this file sits in docs/mock-screens; system fallbacks otherwise. */
+      @font-face {
+        font-family: 'Anybody';
+        font-weight: 800;
+        src: url('fonts/Anybody_800ExtraBold.ttf') format('truetype');
+      }
+      @font-face {
+        font-family: 'Inter';
+        font-weight: 400;
+        src: url('fonts/Inter_400Regular.ttf') format('truetype');
+      }
+      @font-face {
+        font-family: 'Inter';
+        font-weight: 700;
+        src: url('fonts/Inter_700Bold.ttf') format('truetype');
+      }
+      @font-face {
+        font-family: 'JetBrains Mono';
+        font-weight: 700;
+        src: url('fonts/JetBrainsMono_700Bold.ttf') format('truetype');
+      }
+
+      :root {
+        --bg: #141315;
+        --lowest: #0e0e10;
+        --low: #1c1b1e;
+        --surf: #201f22;
+        --high: #2a292c;
+        --highest: #353437;
+        --on: #e5e1e5;
+        --var: #c3c9b3;
+        --out: #8d937f;
+        --outv: #434938;
+        --pri: #a5d655;
+        --onpri: #223600;
+        --sec: #edbd9a;
+        --secc: #613f25;
+        --ter: #acc7ff;
+        --err: #ffb4ab;
+        --warn: #edbd9a;
+        --head: 'Anybody', 'Arial Black', Impact, sans-serif;
+        --mono: 'JetBrains Mono', ui-monospace, Menlo, monospace;
+        --bevel: inset 2px 2px 0 rgba(255, 255, 255, 0.08), inset -2px -2px 0 rgba(0, 0, 0, 0.5);
+      }
+      * {
+        box-sizing: border-box;
+        margin: 0;
+        padding: 0;
+      }
+      body {
+        background: #050507;
+        color: var(--on);
+        font:
+          400 14px/1.4 'Inter',
+          system-ui,
+          sans-serif;
+        padding: 32px 16px 64px;
+      }
+      button,
+      input,
+      select {
+        font: inherit;
+        color: inherit;
+      }
+      button {
+        cursor: pointer;
+      }
+      :focus-visible {
+        outline: 3px solid var(--ter);
+        outline-offset: 2px;
+      }
+      .px {
+        display: block;
+        flex-shrink: 0;
+        image-rendering: pixelated;
+      }
+      .num {
+        font-family: var(--mono);
+        font-weight: 700;
+      }
+
+      /* page chrome */
+      .intro {
+        max-width: 1280px;
+        margin: 0 auto 32px;
+      }
+      .intro h1 {
+        font: 800 28px var(--head);
+        color: var(--pri);
+        text-transform: uppercase;
+        letter-spacing: 0.04em;
+      }
+      .intro p {
+        color: var(--var);
+        margin-top: 6px;
+        max-width: 70ch;
+      }
+      .grid {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 48px;
+        justify-content: center;
+      }
+      .col {
+        width: 390px;
+      }
+      .col h2 {
+        font: 800 18px var(--head);
+        text-transform: uppercase;
+        letter-spacing: 0.06em;
+        margin: 22px 0 10px;
+        color: var(--sec);
+      }
+      .col ul {
+        list-style: none;
+        display: grid;
+        gap: 8px;
+        color: var(--var);
+      }
+      .col li {
+        padding-left: 16px;
+        position: relative;
+      }
+      .col li::before {
+        content: '';
+        position: absolute;
+        left: 0;
+        top: 7px;
+        width: 6px;
+        height: 6px;
+        background: var(--pri);
+      }
+
+      /* phone shell */
+      .phone {
+        position: relative;
+        width: 390px;
+        height: 844px;
+        background: var(--bg);
+        border: 4px solid #000;
+        box-shadow: 8px 8px 0 #000;
+        overflow: clip;
+      }
+      .appbar {
+        position: absolute;
+        inset: 0 0 auto 0;
+        height: 60px;
+        z-index: 5;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+        padding: 0 12px;
+        background: var(--bg);
+        border-bottom: 4px solid #000;
+      }
+      .title {
+        font: 800 20px var(--head);
+        text-transform: uppercase;
+        color: var(--pri);
+        letter-spacing: 0.03em;
+        text-align: center;
+        line-height: 1.1;
+      }
+      .title small {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: 6px;
+        font: 700 10px var(--mono);
+        color: var(--var);
+        letter-spacing: 0.06em;
+        margin-top: 3px;
+      }
+      .xp {
+        width: 70px;
+        height: 6px;
+        background: #000;
+        border: 1px solid #000;
+      }
+      .xp i {
+        display: block;
+        height: 100%;
+        width: 68%;
+        background: var(--ter);
+      }
+      .avatar {
+        position: relative;
+        width: 40px;
+        height: 40px;
+        display: grid;
+        place-items: center;
+        background: var(--secc);
+        border: 3px solid #000;
+        color: var(--sec);
+        box-shadow: var(--bevel);
+      }
+      .avatar .lv {
+        position: absolute;
+        right: -8px;
+        bottom: -8px;
+        background: var(--pri);
+        color: var(--onpri);
+        border: 2px solid #000;
+        font: 700 10px var(--mono);
+        padding: 0 4px;
+      }
+      .scroll {
+        position: absolute;
+        inset: 60px 0 76px 0;
+        overflow-y: auto;
+        scrollbar-width: none;
+        padding: 16px 16px 110px;
+      }
+      .scroll::-webkit-scrollbar {
+        display: none;
+      }
+      .top {
+        display: grid;
+        gap: 14px;
+      }
+      .tabbar {
+        position: absolute;
+        inset: auto 0 0 0;
+        height: 76px;
+        z-index: 5;
+        background: var(--low);
+        border-top: 4px solid #000;
+        display: flex;
+        align-items: stretch;
+        padding: 6px;
+        gap: 4px;
+      }
+      .tab {
+        flex: 1;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: 4px;
+        background: none;
+        border: 3px solid transparent;
+        color: var(--out);
+        font: 700 10px var(--mono);
+        letter-spacing: 0.08em;
+        text-transform: uppercase;
+      }
+      .tab.on {
+        background: var(--pri);
+        color: var(--onpri);
+        border-color: #000;
+        box-shadow:
+          inset 2px 2px 0 rgba(255, 255, 255, 0.3),
+          inset -2px -2px 0 rgba(0, 0, 0, 0.35);
+      }
+      .tab.plus {
+        flex: 0 0 64px;
+        margin-top: -22px;
+        height: 64px;
+        background: var(--pri);
+        color: var(--onpri);
+        border: 4px solid #000;
+        box-shadow:
+          inset 2px 2px 0 rgba(255, 255, 255, 0.3),
+          inset -2px -2px 0 rgba(0, 0, 0, 0.4),
+          0 4px 0 #344e00;
+      }
+      .fab {
+        position: absolute;
+        right: 16px;
+        bottom: 92px;
+        z-index: 6;
+        width: 56px;
+        height: 56px;
+        display: grid;
+        place-items: center;
+        background: var(--pri);
+        color: var(--onpri);
+        border: 4px solid #000;
+        box-shadow:
+          inset 2px 2px 0 rgba(255, 255, 255, 0.3),
+          inset -2px -2px 0 rgba(0, 0, 0, 0.4),
+          4px 4px 0 #000;
+      }
+
+      /* shared pieces */
+      .pbtn {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 8px;
+        padding: 8px 12px;
+        background: var(--high);
+        border: 3px solid #000;
+        box-shadow:
+          inset 2px 2px 0 rgba(255, 255, 255, 0.12),
+          inset -2px -2px 0 rgba(0, 0, 0, 0.45);
+        font: 800 13px var(--head);
+        text-transform: uppercase;
+        letter-spacing: 0.06em;
+      }
+      .pbtn:active:not([disabled]) {
+        transform: translateY(2px);
+      }
+      .pbtn[disabled] {
+        opacity: 0.35;
+        cursor: not-allowed;
+      }
+      .pbtn.sq {
+        width: 40px;
+        height: 40px;
+        padding: 0;
+      }
+      .pbtn.pri {
+        background: var(--pri);
+        color: var(--onpri);
+        box-shadow:
+          inset 2px 2px 0 rgba(255, 255, 255, 0.3),
+          inset -2px -2px 0 rgba(0, 0, 0, 0.4),
+          0 4px 0 #344e00;
+      }
+      .pbtn.sec {
+        background: var(--secc);
+        color: #daac8a;
+        box-shadow:
+          inset 2px 2px 0 rgba(255, 255, 255, 0.15),
+          inset -2px -2px 0 rgba(0, 0, 0, 0.4),
+          0 4px 0 #2a1500;
+      }
+      .pbtn.ter {
+        background: #2c4a80;
+        color: var(--ter);
+        box-shadow:
+          inset 2px 2px 0 rgba(255, 255, 255, 0.2),
+          inset -2px -2px 0 rgba(0, 0, 0, 0.4),
+          0 4px 0 #0f2447;
+      }
+      .pbtn.wide {
+        width: 100%;
+        margin-top: 4px;
+      }
+      .card {
+        background: var(--high);
+        border: 4px solid #000;
+        box-shadow: var(--bevel);
+        padding: 14px;
+        display: grid;
+        gap: 12px;
+      }
+      .row {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+      }
+      .between {
+        justify-content: space-between;
+      }
+      .lbl {
+        font: 700 11px var(--mono);
+        letter-spacing: 0.12em;
+        text-transform: uppercase;
+        color: var(--var);
+      }
+      .in {
+        --c: var(--pri);
+      }
+      .out {
+        --c: var(--err);
+      }
+      .xfer {
+        --c: var(--ter);
+      }
+      .mrow {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+      }
+      .mlabel {
+        flex: 1;
+        text-align: center;
+        font: 800 20px var(--head);
+        text-transform: uppercase;
+        color: var(--pri);
+        letter-spacing: 0.04em;
+        text-shadow: 2px 2px 0 #000;
+      }
+      .jump {
+        justify-self: center;
+        background: none;
+        border: 0;
+        color: var(--ter);
+        font: 700 11px var(--mono);
+        letter-spacing: 0.08em;
+        text-decoration: underline;
+        padding: 2px;
+      }
+      .hero {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        font: 800 34px/1.1 var(--head);
+        color: var(--pri);
+        text-shadow: 3px 3px 0 #000;
+      }
+      .hero.neg {
+        color: var(--err);
+      }
+      .split {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 8px;
+      }
+      .split > div {
+        display: grid;
+        gap: 2px;
+        padding: 8px 10px;
+        background: var(--lowest);
+        border: 3px solid #000;
+        border-left: 6px solid var(--c);
+      }
+      .split b,
+      .tile b {
+        color: var(--c);
+        font-size: 16px;
+      }
+      .seg {
+        display: flex;
+        gap: 2px;
+        height: 18px;
+        padding: 2px;
+        background: #000;
+      }
+      .seg i {
+        flex: 1;
+        background: var(--highest);
+      }
+      .seg i.on {
+        background: var(--c, var(--pri));
+        box-shadow:
+          inset 0 2px 0 rgba(255, 255, 255, 0.3),
+          inset 0 -2px 0 rgba(0, 0, 0, 0.3);
+      }
+      .seg.big {
+        height: 30px;
+      }
+      .seg.thin {
+        height: 10px;
+        padding: 1px;
+        gap: 1px;
+      }
+      .bnote {
+        display: flex;
+        justify-content: space-between;
+        font: 700 11px var(--mono);
+        color: var(--var);
+      }
+      .search {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        padding: 0 12px;
+        height: 44px;
+        background: var(--lowest);
+        border: 3px solid #000;
+        box-shadow: inset 0 2px 0 rgba(0, 0, 0, 0.9);
+        color: var(--out);
+      }
+      .search input {
+        flex: 1;
+        min-width: 0;
+        background: none;
+        border: 0;
+        outline: 0;
+        font: 700 12px var(--mono);
+        letter-spacing: 0.06em;
+        text-transform: uppercase;
+      }
+      .search:focus-within {
+        border-color: var(--pri);
+      }
+      .stick {
+        position: sticky;
+        top: -16px;
+        z-index: 3;
+        margin: 0 -16px;
+        padding: 10px 16px;
+        background: var(--bg);
+        border-bottom: 4px solid #000;
+      }
+      .stick:empty {
+        display: none;
+      }
+      .chips {
+        display: flex;
+        gap: 8px;
+        overflow-x: auto;
+        scrollbar-width: none;
+      }
+      .chips::-webkit-scrollbar {
+        display: none;
+      }
+      .chip {
+        flex: none;
+        padding: 6px 12px;
+        background: var(--high);
+        border: 3px solid #000;
+        font: 700 11px var(--mono);
+        letter-spacing: 0.08em;
+        text-transform: uppercase;
+        box-shadow: var(--bevel);
+      }
+      .chip[aria-pressed='true'] {
+        background: var(--pri);
+        color: var(--onpri);
+      }
+      .sel {
+        position: relative;
+        flex: none;
+        display: inline-flex;
+        align-items: center;
+      }
+      .sel select {
+        appearance: none;
+        background: var(--lowest);
+        border: 3px solid #000;
+        padding: 6px 30px 6px 10px;
+        font: 700 11px var(--mono);
+        letter-spacing: 0.08em;
+        text-transform: uppercase;
+        min-width: 108px;
+        max-width: 150px;
+      }
+      .sel select.active {
+        border-color: var(--pri);
+        color: var(--pri);
+      }
+      .sel .px {
+        position: absolute;
+        right: 9px;
+        pointer-events: none;
+      }
+
+      /* list */
+      .list {
+        padding-top: 4px;
+      }
+      .dh {
+        display: flex;
+        justify-content: space-between;
+        margin: 16px 0 8px;
+        font: 700 11px var(--mono);
+        letter-spacing: 0.12em;
+        color: var(--out);
+      }
+      .dh .num {
+        color: var(--c);
+      }
+      .drop {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        padding: 10px 12px;
+        margin-bottom: 8px;
+        background: var(--surf);
+        border: 3px solid #000;
+        box-shadow: var(--bevel);
+      }
+      .dicon {
+        width: 38px;
+        height: 38px;
+        display: grid;
+        place-items: center;
+        flex: none;
+        background: var(--lowest);
+        border: 2px solid #000;
+        color: var(--c);
+      }
+      .dmain {
+        flex: 1;
+        min-width: 0;
+        display: grid;
+      }
+      .dt {
+        font-weight: 700;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+      .dm {
+        font-size: 12px;
+        color: var(--out);
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+      .damt {
+        color: var(--c);
+        font-size: 15px;
+        white-space: nowrap;
+      }
+      .empty {
+        display: grid;
+        justify-items: center;
+        gap: 6px;
+        padding: 36px 0;
+        text-align: center;
+        color: var(--out);
+      }
+      .empty b {
+        font: 800 16px var(--head);
+        text-transform: uppercase;
+        color: var(--on);
+        letter-spacing: 0.06em;
+      }
+
+      /* B: quest board */
+      .tiles {
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        gap: 8px;
+      }
+      .tile {
+        display: grid;
+        gap: 4px;
+        text-align: left;
+        padding: 10px;
+        background: var(--lowest);
+        border: 3px solid #000;
+        border-top: 6px solid var(--c);
+        min-width: 0;
+      }
+      .tile b {
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+      .tile[aria-pressed='true'] {
+        background: var(--highest);
+        outline: 3px solid var(--c);
+        outline-offset: -3px;
+      }
+      button.tile {
+        cursor: pointer;
+      }
+      .actions {
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        gap: 8px;
+      }
+      .actions .pbtn {
+        padding: 12px 4px;
+        flex-direction: column;
+        gap: 4px;
+        font-size: 12px;
+      }
+      .panel {
+        display: grid;
+        gap: 8px;
+        padding: 12px;
+        background: var(--surf);
+        border: 3px solid #000;
+      }
+      .panel .row {
+        flex-wrap: wrap;
+      }
+      .badge {
+        background: var(--pri);
+        color: var(--onpri);
+        border: 2px solid #000;
+        padding: 0 5px;
+        font: 700 10px var(--mono);
+      }
+
+      /* C: calendar */
+      .three {
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        gap: 8px;
+      }
+      .three > div {
+        display: grid;
+        gap: 2px;
+        min-width: 0;
+      }
+      .three b {
+        color: var(--c);
+        font-size: 15px;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+      .cal {
+        display: grid;
+        grid-template-columns: repeat(7, 1fr);
+        gap: 4px;
+      }
+      .cal .wd {
+        text-align: center;
+        font: 700 10px var(--mono);
+        color: var(--out);
+        padding-bottom: 2px;
+      }
+      .day {
+        position: relative;
+        aspect-ratio: 1;
+        display: grid;
+        place-items: center;
+        background: var(--lowest);
+        border: 2px solid #000;
+        font: 700 11px var(--mono);
+        color: var(--out);
+        padding: 0;
+      }
+      .day.l1 {
+        background: #3b2b2e;
+        color: var(--on);
+      }
+      .day.l2 {
+        background: #6b3a40;
+        color: var(--on);
+      }
+      .day.l3 {
+        background: #a24f58;
+        color: #fff;
+      }
+      .day.l4 {
+        background: #ffb4ab;
+        color: #3a0a0a;
+      }
+      .day.today {
+        outline: 2px solid var(--on);
+        outline-offset: 1px;
+      }
+      .day.sel {
+        outline: 3px solid var(--pri);
+        outline-offset: 1px;
+        z-index: 1;
+      }
+      .day.future {
+        opacity: 0.3;
+        cursor: default;
+      }
+      .day.pad {
+        visibility: hidden;
+      }
+      .day.loot::after {
+        content: '';
+        position: absolute;
+        top: 2px;
+        right: 2px;
+        width: 6px;
+        height: 6px;
+        background: var(--pri);
+        border: 1px solid #000;
+      }
+      .legend {
+        display: flex;
+        align-items: center;
+        gap: 4px;
+        font: 700 10px var(--mono);
+        color: var(--out);
+      }
+      .legend i {
+        width: 12px;
+        height: 12px;
+        border: 2px solid #000;
+      }
+      .daynote {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+        padding: 8px 12px;
+        background: var(--surf);
+        border: 3px solid var(--pri);
+        font: 700 12px var(--mono);
+      }
+      .daynote button {
+        background: none;
+        border: 0;
+        color: var(--ter);
+        text-decoration: underline;
+        font: inherit;
+      }
+      .mini {
+        display: none;
+        align-items: center;
+        gap: 10px;
+        font: 800 18px var(--head);
+      }
+      .mini .seg {
+        width: 80px;
+        flex: none;
+      }
+      .scrolled .title {
+        display: none;
+      }
+      .scrolled .mini {
+        display: flex;
+      }
+
+      /* add sheet */
+      .shade {
+        position: absolute;
+        inset: 0;
+        z-index: 20;
+        background: rgba(0, 0, 0, 0.7);
+      }
+      .sheet {
+        position: absolute;
+        inset: auto 0 0 0;
+        z-index: 21;
+        display: grid;
+        grid-template-columns: minmax(0, 1fr);
+        gap: 12px;
+        padding: 16px;
+        background: var(--surf);
+        border-top: 4px solid #000;
+        box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.08);
+      }
+      .sheet h3 {
+        font: 800 16px var(--head);
+        text-transform: uppercase;
+        letter-spacing: 0.06em;
+      }
+      .kinds {
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        gap: 6px;
+      }
+      .kinds .chip {
+        text-align: center;
+        padding: 10px 0;
+      }
+      .kinds .chip[aria-pressed='true'] {
+        background: var(--c);
+      }
+      .amt {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        padding: 8px 12px;
+        background: var(--lowest);
+        border: 3px solid #000;
+        color: var(--pri);
+      }
+      .amt input {
+        flex: 1;
+        min-width: 0;
+        background: none;
+        border: 0;
+        outline: 0;
+        font: 700 30px var(--mono);
+        color: var(--on);
+      }
+      .sheet input.text {
+        padding: 12px;
+        background: var(--lowest);
+        border: 3px solid #000;
+        outline: 0;
+      }
+      .sheet input.text:focus,
+      .amt:focus-within {
+        border-color: var(--pri);
+      }
+      .sheet .row .sel {
+        flex: 1;
+      }
+      .sheet .row .sel select {
+        width: 100%;
+        max-width: none;
+      }
+      .err {
+        color: var(--err);
+        font: 700 12px var(--mono);
+      }
+    </style>
+  </head>
+  <body>
+    <div class="intro">
+      <h1>Pocket Pixel: home redesign</h1>
+      <p>
+        Three interactive takes on the home screen. Same palette, bevels and pixel type as the app. Sample data only. Try the month arrows, the eye, the filters, the add button, and scroll inside each
+        phone.
+      </p>
+    </div>
+    <div class="grid">
+      <div class="col">
+        <div id="a"></div>
+        <h2>A. Ledger</h2>
+        <ul>
+          <li>Net yield is the one big number. Loot and spent sit under it as plain labelled boxes.</li>
+          <li>Budget says what is left ("20,140 left of 60,000") and changes colour as you near the limit.</li>
+          <li>One sticky row holds every filter, so you can change them while scrolling. No unlabelled dropdowns.</li>
+          <li>Drops are grouped by day with a daily total. The add button no longer covers the filters.</li>
+        </ul>
+      </div>
+      <div class="col">
+        <div id="b"></div>
+        <h2>B. Quest board</h2>
+        <ul>
+          <li>Budget is a health bar. Fuller means safer, which reads at a glance.</li>
+          <li>Loot and Spent boxes double as list filters. Tap one, tap again to clear.</li>
+          <li>Three labelled add buttons (Loot, Spend, Move) replace the lone plus.</li>
+          <li>Search and vault/tag filters stay hidden until asked for. The list shows 6 drops, then "show all".</li>
+        </ul>
+      </div>
+      <div class="col">
+        <div id="c"></div>
+        <h2>C. Calendar</h2>
+        <ul>
+          <li>A pixel calendar shows spending per day as a heat map. Tap a day to see only its drops.</li>
+          <li>Summary shrinks into the app bar when you scroll, so the net and budget stay visible.</li>
+          <li>The add button is docked in the tab bar, so nothing floats over the content.</li>
+          <li>Green corner mark = a day with income. White outline = today.</li>
+        </ul>
+      </div>
+    </div>
+
+    <script>
+      // ---- pixel sprites (8x8, '#' = filled) ----
+      const ICONS = {
+        plus: ['...##...', '...##...', '...##...', '########', '########', '...##...', '...##...', '...##...'],
+        minus: ['........', '........', '........', '########', '########', '........', '........', '........'],
+        close: ['#......#', '##....##', '.##..##.', '..####..', '..####..', '.##..##.', '##....##', '#......#'],
+        chevL: ['....##..', '...##...', '..##....', '.##.....', '.##.....', '..##....', '...##...', '....##..'],
+        chevD: ['........', '##....##', '###..###', '.######.', '..####..', '...##...', '........', '........'],
+        eye: ['........', '.######.', '##....##', '#..##..#', '#..##..#', '##....##', '.######.', '........'],
+        eyeoff: ['........', '........', '.######.', '##....##', '........', '.#.##.#.', '#......#', '........'],
+        search: ['..####..', '.#....#.', '.#....#.', '.#....#.', '..####..', '....###.', '.....###', '......##'],
+        coin: ['..####..', '.######.', '###..###', '##.##.##', '##.##.##', '###..###', '.######.', '..####..'],
+        up: ['...##...', '..####..', '.######.', '...##...', '...##...', '...##...', '...##...', '........'],
+        swap: ['..#.....', '.#######', '..#.....', '........', '.....#..', '#######.', '.....#..', '........'],
+        home: ['...##...', '..####..', '.######.', '########', '.#....#.', '.#.##.#.', '.#.##.#.', '.######.'],
+        stats: ['......##', '......##', '...##.##', '...##.##', '##.##.##', '##.##.##', '########', '........'],
+        user: ['..####..', '..####..', '..####..', '...##...', '.######.', '########', '########', '........'],
+        menu: ['........', '########', '........', '########', '........', '########', '........', '........'],
+        filter: ['########', '.######.', '..####..', '...##...', '...##...', '...##...', '........', '........'],
+        heart: ['........', '.##..##.', '########', '########', '########', '.######.', '..####..', '...##...'],
+        basket: ['..#..#..', '...##...', '########', '#.#..#.#', '#.#..#.#', '.#....#.', '.######.', '........'],
+        bus: ['........', '.######.', '#......#', '########', '#.####.#', '########', '.#....#.', '.##..##.'],
+        bolt: ['....##..', '...##...', '..##....', '.######.', '...##...', '..##....', '.##.....', '#.......'],
+        cup: ['........', '######..', '#....###', '#....#.#', '#....###', '#####...', '.####...', '........'],
+      };
+      ICONS.down = [...ICONS.up].reverse();
+      ICONS.chevR = ICONS.chevL.map((r) => [...r].reverse().join(''));
+      const CAT_ICON = { Salary: 'coin', Freelance: 'coin', Refund: 'coin', Groceries: 'basket', Transport: 'bus', Bills: 'bolt', Food: 'cup', Health: 'plus', Transfer: 'swap' };
+      const px = (name, size = 16) =>
+        `<svg class="px" width="${size}" height="${size}" viewBox="0 0 8 8" fill="currentColor" shape-rendering="crispEdges" aria-hidden="true">${ICONS[name].map((row, y) => [...row].map((c, x) => (c === '#' ? `<rect x="${x}" y="${y}" width="1" height="1"/>` : '')).join('')).join('')}</svg>`;
+
+      // ---- sample data ----
+      const TODAY = '2026-12-16';
+      const BUDGET = 60000;
+      const VAULTS = ['Main Stash', 'Savings', 'Cash Wallet'];
+      const TAGS = ['Salary', 'Freelance', 'Refund', 'Groceries', 'Transport', 'Bills', 'Food', 'Health', 'Transfer'];
+      const KIND_CATS = { in: ['Salary', 'Freelance', 'Refund'], out: ['Groceries', 'Transport', 'Bills', 'Food', 'Health'], xfer: ['Transfer'] };
+      const KIND_NAME = { in: 'Loot', out: 'Spend', xfer: 'Move' };
+      const D = (d, at, t, cat, vault, kind, amt) => ({ d, at, t, cat, vault, kind, amt });
+      const SAMPLE = [
+        D('2026-12-01', '09:10', 'Salary', 'Salary', 'Main Stash', 'in', 60000),
+        D('2026-12-01', '09:12', 'To Savings', 'Transfer', 'Main Stash', 'xfer', 10000),
+        D('2026-12-02', '10:05', 'Rent', 'Bills', 'Main Stash', 'out', 18000),
+        D('2026-12-03', '19:03', 'Weekly groceries', 'Groceries', 'Main Stash', 'out', 4320),
+        D('2026-12-04', '08:40', 'Fuel', 'Transport', 'Main Stash', 'out', 1500),
+        D('2026-12-05', '14:20', 'Internet bill', 'Bills', 'Main Stash', 'out', 1200),
+        D('2026-12-06', '20:15', 'Dinner out', 'Food', 'Main Stash', 'out', 2150),
+        D('2026-12-08', '08:32', 'Metro card top-up', 'Transport', 'Cash Wallet', 'out', 500),
+        D('2026-12-09', '16:00', 'Freelance invoice', 'Freelance', 'Main Stash', 'in', 12500),
+        D('2026-12-09', '16:05', 'To Travel Fund', 'Transfer', 'Main Stash', 'xfer', 5000),
+        D('2026-12-10', '19:17', 'Supermarket run', 'Groceries', 'Main Stash', 'out', 3780),
+        D('2026-12-11', '11:30', 'Electric bill', 'Bills', 'Main Stash', 'out', 2640),
+        D('2026-12-12', '09:10', 'Coffee beans', 'Food', 'Cash Wallet', 'out', 890),
+        D('2026-12-12', '17:45', 'Farmers market', 'Groceries', 'Cash Wallet', 'out', 1640),
+        D('2026-12-13', '12:00', 'Order refund', 'Refund', 'Main Stash', 'in', 1200),
+        D('2026-12-14', '08:44', 'Fuel', 'Transport', 'Main Stash', 'out', 1500),
+        D('2026-12-15', '15:55', 'Pharmacy', 'Health', 'Main Stash', 'out', 760),
+        D('2026-12-16', '13:10', 'Lunch', 'Food', 'Cash Wallet', 'out', 480),
+        D('2026-12-16', '18:02', 'Metro card top-up', 'Transport', 'Cash Wallet', 'out', 500),
+        D('2026-11-01', '09:00', 'Salary', 'Salary', 'Main Stash', 'in', 60000),
+        D('2026-11-02', '10:00', 'Rent', 'Bills', 'Main Stash', 'out', 18000),
+        D('2026-11-05', '18:30', 'Weekly groceries', 'Groceries', 'Main Stash', 'out', 4100),
+        D('2026-11-09', '08:20', 'Fuel', 'Transport', 'Main Stash', 'out', 1500),
+        D('2026-11-11', '11:00', 'Electric bill', 'Bills', 'Main Stash', 'out', 2500),
+        D('2026-11-20', '20:10', 'Dinner out', 'Food', 'Main Stash', 'out', 1800),
+      ];
+
+      // ---- helpers ----
+      const fmt = (n) => n.toLocaleString('en-US');
+      const fmt2 = (n) => n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+      const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+      const WD = ['SUN', 'MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT'];
+      const mkey = (y, m) => `${y}-${String(m + 1).padStart(2, '0')}`;
+      const time12 = (at) => {
+        const [h, m] = at.split(':').map(Number);
+        return `${h % 12 || 12}:${String(m).padStart(2, '0')} ${h < 12 ? 'AM' : 'PM'}`;
+      };
+      const dayLabel = (d) => {
+        if (d === TODAY) return 'TODAY';
+        if (d === '2026-12-15') return 'YESTERDAY';
+        const [y, m, dd] = d.split('-').map(Number);
+        return `${WD[new Date(y, m - 1, dd).getDay()]} ${MONTHS[m - 1].slice(0, 3).toUpperCase()} ${dd}`;
+      };
+      const isCurrent = (s) => s.y === 2026 && s.m === 11;
+      const monthDrops = (s) => s.drops.filter((r) => r.d.startsWith(mkey(s.y, s.m)));
+      const sum = (rows, kind) => rows.filter((r) => r.kind === kind).reduce((a, r) => a + r.amt, 0);
+      const stats = (s) => {
+        const rows = monthDrops(s);
+        const loot = sum(rows, 'in');
+        const spent = sum(rows, 'out');
+        return { loot, spent, net: loot - spent, pct: Math.round((spent / BUDGET) * 100), left: BUDGET - spent };
+      };
+      const filtered = (s) => {
+        const q = s.q.trim().toLowerCase();
+        return monthDrops(s)
+          .filter(
+            (r) =>
+              (s.type === 'all' || r.kind === s.type) &&
+              (s.vault === 'all' || r.vault === s.vault) &&
+              (s.tag === 'all' || r.cat === s.tag) &&
+              (!s.day || r.d === s.day) &&
+              (!q || `${r.t} ${r.cat}`.toLowerCase().includes(q)),
+          )
+          .sort((a, b) => (a.d + a.at < b.d + b.at ? 1 : -1));
+      };
+      const hide = (s, text) => (s.hide ? '*****' : text);
+      const eyeBtn = (s) => `<button class="pbtn sq" data-act="eye" aria-pressed="${s.hide}" aria-label="${s.hide ? 'Show' : 'Hide'} amounts">${px(s.hide ? 'eyeoff' : 'eye', 18)}</button>`;
+
+      // ---- shared UI blocks ----
+      const monthRow = (s) =>
+        `<div class="mrow"><button class="pbtn sq" data-act="prev" aria-label="Previous month">${px('chevL', 18)}</button><div class="mlabel">${MONTHS[s.m]} ${s.y}</div><button class="pbtn sq" data-act="next" aria-label="Next month" ${isCurrent(s) ? 'disabled' : ''}>${px('chevR', 18)}</button></div>` +
+        (isCurrent(s) ? '' : '<button class="jump" data-act="cur">BACK TO THIS MONTH</button>');
+      const segs = (pct, n = 20, invert = false) => {
+        const used = Math.min(n, Math.round((Math.min(pct, 100) / 100) * n));
+        const on = invert ? n - used : used;
+        const color = pct >= 90 ? 'var(--err)' : pct >= 70 ? 'var(--warn)' : 'var(--pri)';
+        return `<div class="seg" style="--c:${color}" role="img" aria-label="${pct}% of budget used">${Array.from({ length: n }, (_, i) => `<i class="${i < on ? 'on' : ''}"></i>`).join('')}</div>`;
+      };
+      const budgetNote = (s, t) => `<div class="bnote"><span>${hide(s, t.left >= 0 ? `${fmt(t.left)} LEFT` : `OVER BY ${fmt(-t.left)}`)}</span><span>${t.pct}% OF ${fmt(BUDGET)}</span></div>`;
+      const searchBox = (s) => `<label class="search">${px('search', 18)}<input data-q type="search" placeholder="Search drops..." value="${s.q}" aria-label="Search drops" /></label>`;
+      const select = (key, value, all, options) =>
+        `<span class="sel"><select data-set="${key}" class="${value !== 'all' ? 'active' : ''}" aria-label="${key} filter"><option value="all">${all}</option>${options.map((o) => `<option ${o === value ? 'selected' : ''}>${o}</option>`).join('')}</select>${px('chevD', 12)}</span>`;
+      const typeChips = (s) =>
+        [
+          ['all', 'All'],
+          ['in', 'Loot'],
+          ['out', 'Spent'],
+          ['xfer', 'Moves'],
+        ]
+          .map(([v, l]) => `<button class="chip" data-act="type" data-v="${v}" aria-pressed="${s.type === v}">${l}</button>`)
+          .join('');
+      const filterRow = (s) => `<div class="chips">${typeChips(s)}${select('vault', s.vault, 'All vaults', VAULTS)}${select('tag', s.tag, 'All tags', TAGS)}</div>`;
+
+      const dropHTML = (r) =>
+        `<div class="drop ${r.kind}"><div class="dicon">${px(CAT_ICON[r.cat] || 'coin', 20)}</div><div class="dmain"><span class="dt">${r.t}</span><span class="dm">${r.cat} · ${r.vault} · ${time12(r.at)}</span></div><span class="damt num">${r.kind === 'in' ? '+' : r.kind === 'out' ? '-' : ''}${fmt(r.amt)}</span></div>`;
+      const listHTML = (s) => {
+        const all = filtered(s);
+        const rows = s.variant === 'b' && !s.all ? all.slice(0, 6) : all;
+        if (!rows.length)
+          return `<div class="empty">${px('coin', 32)}<b>${s.q ? 'No matching drops' : 'No drops here'}</b><span>${s.q ? 'Try a different search term' : 'Tap add to log a transaction'}</span></div>`;
+        let out = '';
+        let last = '';
+        for (const r of rows) {
+          if (r.d !== last) {
+            last = r.d;
+            const net = rows.filter((x) => x.d === r.d).reduce((a, x) => a + (x.kind === 'in' ? x.amt : x.kind === 'out' ? -x.amt : 0), 0);
+            out += `<div class="dh ${net < 0 ? 'out' : 'in'}"><span>${dayLabel(r.d)}</span>${net ? `<span class="num">${net > 0 ? '+' : '-'}${fmt(Math.abs(net))}</span>` : ''}</div>`;
+          }
+          out += dropHTML(r);
+        }
+        if (rows.length < all.length) out += `<button class="pbtn wide" data-act="all">Show all ${all.length} drops</button>`;
+        return out;
+      };
+
+      // ---- variants: each returns { top, stick } ----
+      const VARIANTS = {
+        // A: ledger
+        a(s) {
+          const t = stats(s);
+          return {
+            top:
+              monthRow(s) +
+              `<section class="card"><div class="row between"><span class="lbl">Net yield</span>${eyeBtn(s)}</div>
+                <div class="hero ${t.net < 0 ? 'neg' : ''}">${s.hide ? '*****' : `${px('coin', 30)}${t.net < 0 ? '-' : '+'}${fmt2(Math.abs(t.net))}`}</div>
+                <div class="split"><div class="in"><span class="lbl">Loot gained</span><b class="num">${hide(s, '+' + fmt(t.loot))}</b></div><div class="out"><span class="lbl">Gold spent</span><b class="num">${hide(s, '-' + fmt(t.spent))}</b></div></div>
+                <div>${segs(t.pct)}</div>${budgetNote(s, t)}</section>` +
+              searchBox(s),
+            stick: filterRow(s),
+          };
+        },
+        // B: quest board
+        b(s) {
+          const t = stats(s);
+          const hp = Math.max(0, 100 - t.pct);
+          const tile = (kind, label, value, filter) =>
+            `<${filter ? 'button' : 'div'} class="tile ${kind}" ${filter ? `data-act="type" data-v="${kind}" aria-pressed="${s.type === kind}"` : ''}><span class="lbl">${label}</span><b class="num">${hide(s, value)}</b></${filter ? 'button' : 'div'}>`;
+          const nFilters = (s.vault !== 'all') + (s.tag !== 'all');
+          return {
+            top:
+              monthRow(s) +
+              `<section class="card"><div class="row between"><span class="row lbl" style="color:var(--err)">${px('heart', 16)} Budget HP</span><span class="lbl">${hide(s, t.left >= 0 ? `${fmt(t.left)} left` : `over by ${fmt(-t.left)}`)}</span></div>
+                ${segs(t.pct, 20, true).replace('class="seg"', 'class="seg big"')}
+                <div class="bnote"><span>${hp}% HP</span><span>BUDGET ${fmt(BUDGET)}</span></div></section>
+              <div><div class="row between" style="margin-bottom:8px"><span class="lbl">This month</span>${eyeBtn(s)}</div>
+                <div class="tiles">${tile('in', 'Loot', '+' + fmt(t.loot), true)}${tile('out', 'Spent', '-' + fmt(t.spent), true)}${tile(t.net < 0 ? 'out' : 'in', 'Net', (t.net < 0 ? '-' : '+') + fmt(Math.abs(t.net)), false)}</div></div>
+              <div class="actions"><button class="pbtn pri" data-act="add" data-v="in">${px('plus', 18)}Loot</button><button class="pbtn sec" data-act="add" data-v="out">${px('minus', 18)}Spend</button><button class="pbtn ter" data-act="add" data-v="xfer">${px('swap', 18)}Move</button></div>
+              <div class="row between"><span class="title" style="font-size:16px;color:var(--on)">Recent drops</span><span class="row"><button class="pbtn sq" data-act="sopen" aria-label="Search" aria-pressed="${s.sOpen}">${px('search', 16)}</button><button class="pbtn" data-act="fopen" aria-expanded="${s.fOpen}" style="height:40px">${px('filter', 14)}Filters ${nFilters ? `<span class="badge">${nFilters}</span>` : ''}</button></span></div>
+              ${s.sOpen ? searchBox(s) : ''}
+              ${s.fOpen ? `<div class="panel"><div class="row">${select('vault', s.vault, 'All vaults', VAULTS)}${select('tag', s.tag, 'All tags', TAGS)}</div></div>` : ''}`,
+            stick: '',
+          };
+        },
+        // C: calendar
+        c(s) {
+          const t = stats(s);
+          const rows = monthDrops(s);
+          const perDay = {};
+          const lootDays = new Set();
+          rows.forEach((r) => {
+            const n = +r.d.slice(8);
+            if (r.kind === 'out') perDay[n] = (perDay[n] || 0) + r.amt;
+            if (r.kind === 'in') lootDays.add(n);
+          });
+          const max = Math.max(1, ...Object.values(perDay));
+          const first = new Date(s.y, s.m, 1).getDay();
+          const days = new Date(s.y, s.m + 1, 0).getDate();
+          const todayN = isCurrent(s) ? +TODAY.slice(8) : 99;
+          let cells = WD.map((w) => `<span class="wd">${w[0]}</span>`).join('') + '<span class="day pad"></span>'.repeat(first);
+          for (let n = 1; n <= days; n++) {
+            const key = `${mkey(s.y, s.m)}-${String(n).padStart(2, '0')}`;
+            const lvl = perDay[n] ? Math.ceil((perDay[n] / max) * 4) : 0;
+            const cls = ['day', lvl ? `l${lvl}` : '', lootDays.has(n) ? 'loot' : '', n === todayN ? 'today' : '', n > todayN ? 'future' : '', s.day === key ? 'sel' : ''].join(' ');
+            cells += `<button class="${cls}" ${n > todayN ? 'disabled' : `data-act="day" data-v="${key}"`} aria-pressed="${s.day === key}" aria-label="${n} ${MONTHS[s.m]}${perDay[n] ? ', spent ' + fmt(perDay[n]) : ''}">${n}</button>`;
+          }
+          const dayRows = s.day ? rows.filter((r) => r.d === s.day) : [];
+          const dayNet = dayRows.reduce((a, r) => a + (r.kind === 'in' ? r.amt : r.kind === 'out' ? -r.amt : 0), 0);
+          const net = (t.net < 0 ? '-' : '+') + fmt(Math.abs(t.net));
+          return {
+            mini: `<div class="mini"><span style="color:${t.net < 0 ? 'var(--err)' : 'var(--pri)'}">${hide(s, net)}</span>${segs(t.pct).replace('class="seg"', 'class="seg thin"')}<span class="lbl">${t.pct}%</span></div>`,
+            top:
+              monthRow(s) +
+              `<section class="card"><div class="row between"><span class="lbl">Month summary</span>${eyeBtn(s)}</div>
+                <div class="three"><div class="in"><span class="lbl">Loot</span><b class="num">${hide(s, '+' + fmt(t.loot))}</b></div><div class="out"><span class="lbl">Spent</span><b class="num">${hide(s, '-' + fmt(t.spent))}</b></div><div class="${t.net < 0 ? 'out' : 'in'}"><span class="lbl">Net</span><b class="num">${hide(s, net)}</b></div></div>
+                ${segs(t.pct).replace('class="seg"', 'class="seg thin"')}${budgetNote(s, t)}</section>
+              <section class="card"><div class="row between"><span class="lbl">Spending by day</span><span class="legend">LESS<i style="background:#3b2b2e"></i><i style="background:#6b3a40"></i><i style="background:#a24f58"></i><i style="background:#ffb4ab"></i>MORE</span></div>
+                <div class="cal">${cells}</div></section>
+              ${s.day ? `<div class="daynote"><span>${dayLabel(s.day)} · ${dayRows.length} DROP${dayRows.length === 1 ? '' : 'S'}${dayNet ? ` · <span class="${dayNet < 0 ? 'out' : 'in'}" style="color:var(--c)">${dayNet > 0 ? '+' : '-'}${fmt(Math.abs(dayNet))}</span>` : ''}</span><button data-act="clearday">CLEAR</button></div>` : ''}` +
+              searchBox(s),
+            stick: filterRow(s),
+          };
+        },
+      };
+
+      // ---- shell ----
+      const TABS = [
+        ['home', 'Home'],
+        ['stats', 'Stats'],
+        ['coin', 'Debts'],
+        ['user', 'Profile'],
+      ];
+      const tabHTML = ([i, l]) => `<button class="tab ${i === 'home' ? 'on' : ''}" aria-label="${l}">${px(i, 22)}${l}</button>`;
+
+      function mount(host, variant) {
+        const s = {
+          variant,
+          y: 2026,
+          m: 11,
+          hide: false,
+          type: 'all',
+          vault: 'all',
+          tag: 'all',
+          q: '',
+          day: null,
+          fOpen: false,
+          sOpen: false,
+          all: false,
+          sheet: null,
+          drops: SAMPLE.map((d) => ({ ...d })),
+        };
+        const tabs =
+          variant === 'c'
+            ? tabHTML(TABS[0]) + tabHTML(TABS[1]) + `<button class="tab plus" data-act="add" data-v="out" aria-label="Add a drop">${px('plus', 28)}</button>` + tabHTML(TABS[2]) + tabHTML(TABS[3])
+            : TABS.map(tabHTML).join('');
+        host.innerHTML = `<div class="phone">
+          <header class="appbar">
+            <button class="pbtn sq" aria-label="Menu">${px('menu', 20)}</button>
+            <div class="title">Pocket Pixel${variant === 'b' ? `<small>LV 7 <span class="xp"><i></i></span> 340/500</small>` : ''}</div>
+            <div class="mini-slot" style="display:contents"></div>
+            <div class="avatar">${px('user', 22)}${variant === 'b' ? '<span class="lv">7</span>' : ''}</div>
+          </header>
+          <main class="scroll"><div class="top"></div><div class="stick"></div><div class="list"></div></main>
+          ${variant === 'a' ? `<button class="fab" data-act="add" data-v="out" aria-label="Add a drop">${px('plus', 28)}</button>` : ''}
+          <nav class="tabbar">${tabs}</nav>
+          <div class="overlay"></div>
+        </div>`;
+        const $ = (sel) => host.querySelector(sel);
+        const phone = $('.phone');
+        const scroll = $('.scroll');
+
+        const renderList = () => ($('.list').innerHTML = listHTML(s));
+        const renderSheet = () => {
+          const sh = s.sheet;
+          if (!sh) return ($('.overlay').innerHTML = '');
+          $('.overlay').innerHTML = `<div class="shade" data-act="close"></div>
+            <form class="sheet" role="dialog" aria-label="New drop" data-form>
+              <div class="row between"><h3>New ${KIND_NAME[sh.kind]}</h3><button type="button" class="pbtn sq" data-act="close" aria-label="Close">${px('close', 16)}</button></div>
+              <div class="kinds">${['in', 'out', 'xfer'].map((k) => `<button type="button" class="chip ${k}" data-act="kind" data-v="${k}" aria-pressed="${sh.kind === k}">${KIND_NAME[k]}</button>`).join('')}</div>
+              <label class="amt">${px('coin', 24)}<input name="amt" inputmode="decimal" placeholder="0" autocomplete="off" aria-label="Amount" value="${sh.amt}" /></label>
+              <input class="text" name="title" placeholder="What was it for? (optional)" maxlength="40" aria-label="Note" value="${sh.title}" />
+              <div class="row"><span class="sel"><select name="cat" aria-label="Category">${KIND_CATS[sh.kind].map((c) => `<option ${c === sh.cat ? 'selected' : ''}>${c}</option>`).join('')}</select>${px('chevD', 12)}</span><span class="sel"><select name="vault" aria-label="Vault">${VAULTS.map((v) => `<option ${v === sh.vault ? 'selected' : ''}>${v}</option>`).join('')}</select>${px('chevD', 12)}</span></div>
+              ${sh.err ? `<div class="err" role="alert">${sh.err}</div>` : ''}
+              <button type="submit" class="pbtn pri" style="padding:12px">Save drop</button>
+            </form>`;
+          $('[name=amt]').focus({ preventScroll: true });
+        };
+        const readSheet = () => {
+          const f = $('[data-form]');
+          if (f) Object.assign(s.sheet, { amt: f.amt.value, title: f.title.value, cat: f.cat.value, vault: f.vault.value });
+        };
+        const render = () => {
+          const top = scroll.scrollTop;
+          const v = VARIANTS[variant](s);
+          $('.top').innerHTML = v.top;
+          $('.stick').innerHTML = v.stick;
+          $('.mini-slot').innerHTML = v.mini || '';
+          renderList();
+          renderSheet();
+          scroll.scrollTop = top;
+        };
+        const clearFilters = () => Object.assign(s, { type: 'all', vault: 'all', tag: 'all', q: '', day: null });
+
+        const actions = {
+          prev: () => {
+            s.m--;
+            if (s.m < 0) {
+              s.m = 11;
+              s.y--;
+            }
+            s.day = null;
+            s.all = false;
+          },
+          next: () => {
+            if (!isCurrent(s)) {
+              s.m++;
+              if (s.m > 11) {
+                s.m = 0;
+                s.y++;
+              }
+              s.day = null;
+              s.all = false;
+            }
+          },
+          cur: () => Object.assign(s, { y: 2026, m: 11, day: null }),
+          eye: () => (s.hide = !s.hide),
+          type: (v) => (s.type = s.type === v ? 'all' : v),
+          day: (v) => (s.day = s.day === v ? null : v),
+          clearday: () => (s.day = null),
+          fopen: () => (s.fOpen = !s.fOpen),
+          sopen: () => {
+            s.sOpen = !s.sOpen;
+            if (!s.sOpen) s.q = '';
+          },
+          all: () => (s.all = true),
+          add: (v) => (s.sheet = { kind: v, amt: '', title: '', cat: KIND_CATS[v][0], vault: VAULTS[0], err: '' }),
+          close: () => (s.sheet = null),
+          kind: (v) => {
+            readSheet();
+            Object.assign(s.sheet, { kind: v, cat: KIND_CATS[v][0], err: '' });
+          },
+        };
+        host.addEventListener('click', (e) => {
+          const b = e.target.closest('[data-act]');
+          if (!b || b.disabled || !actions[b.dataset.act]) return;
+          actions[b.dataset.act](b.dataset.v);
+          render();
+          if (b.dataset.act === 'sopen' && s.sOpen) $('.search input').focus();
+        });
+        host.addEventListener('change', (e) => {
+          if (e.target.dataset.set) {
+            s[e.target.dataset.set] = e.target.value;
+            render();
+          }
+        });
+        host.addEventListener('input', (e) => {
+          if (e.target.hasAttribute('data-q')) {
+            s.q = e.target.value;
+            renderList();
+          }
+        });
+        host.addEventListener('keydown', (e) => {
+          if (e.key === 'Escape' && s.sheet) {
+            s.sheet = null;
+            render();
+          }
+        });
+        host.addEventListener('submit', (e) => {
+          e.preventDefault();
+          readSheet();
+          const sh = s.sheet;
+          const amt = parseFloat(sh.amt.replace(/,/g, ''));
+          if (!(amt > 0)) {
+            sh.err = 'Enter an amount above 0';
+            return renderSheet();
+          }
+          const now = new Date();
+          s.drops.push(D(TODAY, `${now.getHours()}:${String(now.getMinutes()).padStart(2, '0')}`, sh.title.trim() || sh.cat, sh.cat, sh.vault, sh.kind, amt));
+          Object.assign(s, { y: 2026, m: 11, sheet: null });
+          clearFilters();
+          render();
+          scroll.scrollTop = 0;
+        });
+        scroll.addEventListener('scroll', () => phone.classList.toggle('scrolled', variant === 'c' && scroll.scrollTop > 170));
+        render();
+      }
+      ['a', 'b', 'c'].forEach((v) => mount(document.getElementById(v), v));
+    </script>
+  </body>
+</html>

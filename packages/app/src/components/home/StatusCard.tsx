@@ -2,23 +2,21 @@ import { useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { ms } from 'react-native-size-matters';
 import { useDisplaySettings } from '../../hooks/useDisplaySettings';
-import { formatCurrency } from '../../lib/formatters';
-import { color, font, space, text } from '../../theme';
+import { color, font, shadow, space, text } from '../../theme';
 import { Card } from '../Card';
-import { ProgressBar } from '../ProgressBar';
 import { PixelIcon } from '../PixelIcon';
+import { ProgressBar } from '../ProgressBar';
 
-// Hidden by the "show income/expense" display settings until the eye toggle reveals it.
-function MaskedValue({ show, positive, value }: { show: boolean; positive: boolean; value: string }) {
-  const [revealed, setRevealed] = useState(false);
-  const valueStyle = [styles.value, positive ? styles.income : styles.expense];
-  if (show) return <Text style={valueStyle}>{value}</Text>;
+const MASK = '*****';
+
+const num = (amount: number, digits = 0): string => Math.abs(amount).toLocaleString('en-US', { minimumFractionDigits: digits, maximumFractionDigits: digits });
+
+function Tile({ label, value, positive }: { label: string; value: string; positive: boolean }) {
+  const accent = positive ? color.primary : color.error;
   return (
-    <View style={styles.masked}>
-      <Text style={valueStyle}>{revealed ? value : '*****'}</Text>
-      <Pressable accessibilityRole="button" accessibilityLabel={revealed ? 'Hide value' : 'Reveal value'} hitSlop={14} onPress={() => setRevealed((r) => !r)}>
-        <PixelIcon name={revealed ? 'EyeOff' : 'Eye'} size={ms(20)} />
-      </Pressable>
+    <View style={[styles.tile, { borderLeftColor: accent }]}>
+      <Text style={styles.label}>{label}</Text>
+      <Text style={[styles.tileValue, { color: accent }]}>{value}</Text>
     </View>
   );
 }
@@ -28,107 +26,108 @@ export interface StatusCardProps {
   totalIncome: number;
   totalExpenses: number;
   netYield: number;
-  budgetProgress: number;
   totalBudget: number;
   usagePercent: number;
+  budgetLeft: number;
   onNetYieldPress: () => void;
 }
 
-// "Status" summary card from packages/ui/src/app/page.tsx: loot gained, gold spent, net yield and budget usage.
-export function StatusCard({ isLoading, totalIncome, totalExpenses, netYield, budgetProgress, totalBudget, usagePercent, onNetYieldPress }: StatusCardProps) {
+// "Status" summary card (home redesign, variant A): net yield hero, loot gained / gold spent tiles and budget usage.
+export function StatusCard({ isLoading, totalIncome, totalExpenses, netYield, totalBudget, usagePercent, budgetLeft, onNetYieldPress }: StatusCardProps) {
   const { showIncome, showExpense } = useDisplaySettings();
-  const yieldStyle = netYield >= 0 ? styles.income : styles.expense;
+  // null follows the "show income/expense" settings; the eye toggle overrides them for every value on the card.
+  const [override, setOverride] = useState<boolean | null>(null);
+  const incomeHidden = override ?? !showIncome;
+  const expenseHidden = override ?? !showExpense;
+  const yieldHidden = override ?? false;
+  const anyHidden = incomeHidden || expenseHidden || yieldHidden;
+  const yieldColor = netYield >= 0 ? color.primary : color.error;
 
   return (
     <Card style={styles.card}>
-      <Text style={styles.heading} accessibilityRole="header">
-        Status
-      </Text>
+      <View style={styles.topRow}>
+        <Text style={styles.label} accessibilityRole="header">
+          Net Yield
+        </Text>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={anyHidden ? 'Show amounts' : 'Hide amounts'}
+          onPress={() => setOverride(!anyHidden)}
+          style={({ pressed }) => [styles.eye, pressed && styles.eyePressed]}
+        >
+          <PixelIcon name={anyHidden ? 'EyeOff' : 'Eye'} size={ms(22)} />
+        </Pressable>
+      </View>
 
       {isLoading ? (
-        <View style={styles.rows}>
-          <View style={styles.skeletonLine} />
-          <View style={styles.skeletonLine} />
-        </View>
+        <View style={styles.skeletonHero} />
       ) : (
-        <View style={styles.rows}>
-          <View style={styles.row}>
-            <Text style={styles.rowLabel}>Loot Gained</Text>
-            <MaskedValue show={showIncome} positive value={`+${formatCurrency(totalIncome)}`} />
-          </View>
-          <View style={styles.row}>
-            <Text style={styles.rowLabel}>Gold Spent</Text>
-            <MaskedValue show={showExpense} positive={false} value={`-${formatCurrency(totalExpenses)}`} />
+        <Pressable accessibilityRole="button" accessibilityLabel="Adjust balance" hitSlop={8} onPress={onNetYieldPress} style={styles.hero}>
+          {yieldHidden ? (
+            <Text style={[styles.heroText, { color: yieldColor }]}>{MASK}</Text>
+          ) : (
+            <>
+              <PixelIcon name="Coins" size={ms(30)} />
+              <Text style={[styles.heroText, { color: yieldColor }]}>
+                {netYield >= 0 ? '+' : '-'}
+                {num(netYield, 2)}
+              </Text>
+            </>
+          )}
+        </Pressable>
+      )}
+
+      <View style={styles.tiles}>
+        <Tile label="Loot Gained" value={isLoading ? '' : incomeHidden ? MASK : `+${num(totalIncome)}`} positive />
+        <Tile label="Gold Spent" value={isLoading ? '' : expenseHidden ? MASK : `-${num(totalExpenses)}`} positive={false} />
+      </View>
+
+      {totalBudget > 0 && (
+        <View style={styles.budget}>
+          <ProgressBar value={isLoading ? 0 : usagePercent} max={100} blocks={20} variant={usagePercent >= 90 ? 'error' : 'primary'} />
+          <View style={styles.budgetNote}>
+            <Text style={styles.note}>{expenseHidden ? MASK : budgetLeft >= 0 ? `${num(budgetLeft)} LEFT` : `OVER BY ${num(budgetLeft)}`}</Text>
+            <Text style={styles.note}>
+              {usagePercent.toFixed(0)}% OF {num(totalBudget)}
+            </Text>
           </View>
         </View>
       )}
-
-      <View style={styles.footer}>
-        <View style={styles.yieldRow}>
-          <Text style={styles.heading}>Net Yield</Text>
-          {isLoading ? (
-            <View style={styles.skeletonYield} />
-          ) : (
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel="Adjust balance"
-              hitSlop={8}
-              onPress={onNetYieldPress}
-              style={({ pressed }) => [styles.yieldButton, pressed && styles.yieldPressed]}
-            >
-              <Text style={[styles.yield, yieldStyle]}>
-                {netYield >= 0 ? '+' : '-'}
-                {formatCurrency(Math.abs(netYield))}
-              </Text>
-            </Pressable>
-          )}
-        </View>
-        <ProgressBar value={isLoading ? 0 : budgetProgress} max={100} variant="primary" style={styles.progress} />
-
-        {totalBudget > 0 && (
-          <View style={styles.budget}>
-            <View style={styles.budgetHeader}>
-              <Text style={styles.budgetLabel}>Budget Usage ({formatCurrency(totalBudget)})</Text>
-              <Text style={[styles.budgetLabel, styles.budgetValue]}>{usagePercent.toFixed(0)}%</Text>
-            </View>
-            <View style={styles.budgetTrack}>
-              <View style={[styles.budgetFill, { width: `${usagePercent}%` }]} />
-            </View>
-          </View>
-        )}
-      </View>
     </Card>
   );
 }
 
 const styles = StyleSheet.create({
   card: { padding: ms(space[4]), gap: ms(space[4]) },
-  heading: {
-    fontFamily: font.mono,
-    fontSize: ms(text.labelCaps.fontSize),
-    lineHeight: ms(16),
-    color: color.outline,
-    textTransform: 'uppercase',
+  topRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
+  label: { fontFamily: font.mono, fontSize: ms(text.labelCaps.fontSize), lineHeight: ms(16), color: color.onSurfaceVariant, textTransform: 'uppercase', letterSpacing: 1.4 },
+  eye: {
+    width: ms(44),
+    height: ms(44),
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: color.surfaceHigh,
+    borderWidth: ms(4),
+    borderColor: color.border,
+    boxShadow: shadow.button.ghost,
   },
-  rows: { gap: ms(space[2]), borderTopWidth: ms(4), borderColor: color.border, paddingTop: ms(space[2]) },
-  row: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
-  rowLabel: { fontFamily: font.body, fontSize: ms(text.bodySm.fontSize), lineHeight: ms(text.bodySm.lineHeight), color: color.onSurface },
-  value: { fontFamily: font.mono, fontSize: ms(text.labelCaps.fontSize), lineHeight: ms(16) },
-  income: { color: color.primary },
-  expense: { color: color.error },
-  masked: { flexDirection: 'row', alignItems: 'center', gap: ms(6) },
-  skeletonLine: { height: ms(20), width: '75%', backgroundColor: color.surfaceHighest },
-  skeletonYield: { height: ms(28), width: ms(96), backgroundColor: color.surfaceHighest },
-  footer: { borderTopWidth: ms(4), borderColor: color.border, paddingTop: ms(space[4]) },
-  yieldRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-end' },
-  yieldButton: { paddingHorizontal: ms(space[2]), paddingVertical: ms(space[1]), marginRight: -ms(space[2]), borderWidth: 1, borderColor: 'transparent' },
-  yieldPressed: { backgroundColor: color.surfaceHighest, borderColor: color.primary },
-  yield: { fontFamily: font.heading, fontSize: ms(text.headlineMd.fontSize), lineHeight: ms(text.headlineMd.lineHeight), textDecorationLine: 'underline' },
-  progress: { marginTop: ms(space[4]) },
-  budget: { marginTop: ms(space[4]), paddingTop: ms(space[4]), borderTopWidth: 1, borderColor: color.border },
-  budgetHeader: { flexDirection: 'row', justifyContent: 'space-between', marginBottom: ms(space[1]) },
-  budgetLabel: { fontFamily: font.mono, fontSize: ms(10), color: color.outline },
-  budgetValue: { color: color.onSurface },
-  budgetTrack: { width: '100%', height: ms(8), borderRadius: 999, overflow: 'hidden', backgroundColor: color.surfaceHighest },
-  budgetFill: { height: '100%', backgroundColor: color.primary },
+  eyePressed: { boxShadow: shadow.button.pressed },
+  hero: { flexDirection: 'row', alignItems: 'center', gap: ms(space[2]) },
+  heroText: { fontFamily: font.heading, fontSize: ms(34), lineHeight: ms(40), textShadowColor: color.border, textShadowOffset: { width: 3, height: 3 }, textShadowRadius: 0 },
+  skeletonHero: { height: ms(40), width: '60%', backgroundColor: color.surfaceHighest },
+  tiles: { flexDirection: 'row', gap: ms(space[2]) },
+  tile: {
+    flex: 1,
+    gap: ms(2),
+    paddingHorizontal: ms(space[3]),
+    paddingVertical: ms(space[2]),
+    backgroundColor: color.surfaceLowest,
+    borderWidth: ms(3),
+    borderLeftWidth: ms(6),
+    borderColor: color.border,
+  },
+  tileValue: { fontFamily: font.mono, fontSize: ms(16), lineHeight: ms(22) },
+  budget: { gap: ms(space[2]) },
+  budgetNote: { flexDirection: 'row', justifyContent: 'space-between' },
+  note: { fontFamily: font.mono, fontSize: ms(11), color: color.onSurfaceVariant },
 });

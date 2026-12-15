@@ -10,14 +10,13 @@ export interface ProgressBarProps {
   variant?: ProgressVariant;
   label?: string;
   showValue?: boolean;
+  blocks?: number;
   style?: StyleProp<ViewStyle>;
 }
 
-const TOTAL_BLOCKS = 16;
-
-export function ProgressBar({ value, max = 100, variant = 'primary', label, showValue = false, style }: ProgressBarProps) {
+export function ProgressBar({ value, max = 100, variant = 'primary', label, showValue = false, blocks = 16, style }: ProgressBarProps) {
   const pct = Math.min(Math.max(value / max, 0), 1);
-  const filledBlocks = Math.round(pct * TOTAL_BLOCKS);
+  const filledBlocks = Math.round(pct * blocks);
 
   return (
     <View style={style}>
@@ -32,7 +31,7 @@ export function ProgressBar({ value, max = 100, variant = 'primary', label, show
         </View>
       )}
       <View style={styles.track} accessibilityRole="progressbar" accessibilityLabel={label} accessibilityValue={{ min: 0, max, now: value }}>
-        {Array.from({ length: TOTAL_BLOCKS }, (_, i) => (
+        {Array.from({ length: blocks }, (_, i) => (
           <View key={i} style={[styles.block, i < filledBlocks ? blockStyles[variant] : styles.empty]} />
         ))}
       </View>

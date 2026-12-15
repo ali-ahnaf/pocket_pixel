@@ -2,13 +2,11 @@ import type { OccurrenceDto, TransactionDto } from '@expense-tracker/shared';
 import { memo, useState } from 'react';
 import { Animated, PanResponder, type PanResponderGestureState, Pressable, StyleSheet, Text, View } from 'react-native';
 import { ms } from 'react-native-size-matters';
-import { formatCurrency, formatDate, formatTime } from '../../lib/formatters';
+import { formatCurrency, formatDate, formatDayLabel, formatTime } from '../../lib/formatters';
 import { toPixelIcon } from '../../lib/iconMapper';
 import { color, font, shadow, space, text } from '../../theme';
-import { Badge } from '../Badge';
 import { PixelDatePicker } from '../PixelDatePicker';
 import { PixelIcon } from '../PixelIcon';
-import { TagChips, VaultChip } from './TagChips';
 
 type Drop = Pick<TransactionDto, 'type' | 'tags' | 'vault' | 'title'>;
 
@@ -26,23 +24,29 @@ function DropIcon({ drop, ghost }: { drop: Drop; ghost?: boolean }) {
   );
 }
 
-function DropBody({ drop, ghost }: { drop: Drop; ghost?: boolean }) {
+// "Tag · Vault · extra", e.g. "Transport · Cash Wallet · 6:02 PM".
+const subtitle = (d: Drop, extra?: string): string => [d.tags.length ? d.tags.map((t) => t.name).join(', ') : category(d), d.vault?.name, extra].filter(Boolean).join(' · ');
+
+function DropBody({ drop, extra, ghost }: { drop: Drop; extra?: string; ghost?: boolean }) {
   return (
     <View style={styles.body}>
       <Text style={[styles.title, ghost && styles.ghostText]} numberOfLines={1}>
         {title(drop)}
       </Text>
-      {drop.tags.length ? (
-        <TagChips tags={drop.tags} muted={ghost} />
-      ) : (
-        <Text style={[styles.category, ghost && styles.ghostText]} numberOfLines={1}>
-          {category(drop)}
-        </Text>
-      )}
-      {drop.vault?.name ? <VaultChip name={drop.vault.name} dashed={ghost} /> : null}
+      <Text style={[styles.category, ghost && styles.ghostText]}>{subtitle(drop, extra)}</Text>
     </View>
   );
 }
+
+// Day heading above a group of drops, with the net total of that day's transactions.
+export const DayHeader = memo(function DayHeader({ day, total }: { day: string; total: number }) {
+  return (
+    <View style={styles.dayHeader}>
+      <Text style={styles.dayLabel}>{formatDayLabel(day)}</Text>
+      <Text style={[styles.dayTotal, total > 0 && styles.income, total < 0 && styles.expense]}>{total === 0 ? formatCurrency(0) : `${total > 0 ? '+' : '-'}${formatCurrency(total)}`}</Text>
+    </View>
+  );
+});
 
 const amountText = (d: Pick<TransactionDto, 'type' | 'amount'>): string => `${d.type === 'income' ? '+' : '-'}${formatCurrency(d.amount)}`;
 
@@ -51,6 +55,8 @@ interface TransactionRowProps {
   onPress: (tx: TransactionDto) => void;
   onDelete: (tx: TransactionDto) => void;
   onChangeDate: (tx: TransactionDto, date: string) => void;
+  // True when rows are not under a day heading, so each row carries its own date.
+  showDate: boolean;
 }
 
 const ACTION_WIDTH = ms(80);
@@ -80,7 +86,7 @@ const createSwipe = () => {
 };
 
 // Swipe left reveals delete, swipe right reveals the date picker.
-export const TransactionRow = memo(function TransactionRow({ tx, onPress, onDelete, onChangeDate }: TransactionRowProps) {
+export const TransactionRow = memo(function TransactionRow({ tx, onPress, onDelete, onChangeDate, showDate }: TransactionRowProps) {
   const [{ translateX, panHandlers, snapTo, isOpen }] = useState(createSwipe);
 
   const handleDateChange = (date: string): void => {
@@ -107,12 +113,10 @@ export const TransactionRow = memo(function TransactionRow({ tx, onPress, onDele
           style={({ pressed }) => [styles.row, styles.committed, pressed && styles.pressed]}
         >
           <DropIcon drop={tx} />
-          <DropBody drop={tx} />
+          <DropBody drop={tx} extra={[showDate && formatDate(tx.date), formatTime(tx.updatedAt)].filter(Boolean).join(' ')} />
           <View style={styles.side}>
             <Text style={[styles.amount, tx.type === 'income' ? styles.income : styles.expense]}>{amountText(tx)}</Text>
-            {tx.isTransfer ? <Badge label="Transfer" variant="tertiary" style={styles.badge} /> : null}
-            <Text style={styles.meta}>{formatDate(tx.date)}</Text>
-            <Text style={styles.meta}>{formatTime(tx.updatedAt)}</Text>
+            {tx.isTransfer ? <PixelIcon name="ArrowLeftRight" size={ms(16)} /> : null}
           </View>
         </Pressable>
       </Animated.View>
@@ -125,17 +129,17 @@ interface OccurrenceRowProps {
   isApplying: boolean;
   onApply: (occ: OccurrenceDto) => void;
   onSkip: (occ: OccurrenceDto) => void;
+  showDate: boolean;
 }
 
 // Ghost entry for a recurring quest occurrence that is not applied or skipped yet.
-export const OccurrenceRow = memo(function OccurrenceRow({ occ, isApplying, onApply, onSkip }: OccurrenceRowProps) {
+export const OccurrenceRow = memo(function OccurrenceRow({ occ, isApplying, onApply, onSkip, showDate }: OccurrenceRowProps) {
   return (
     <View style={[styles.row, styles.ghost]}>
       <DropIcon drop={occ} ghost />
-      <DropBody drop={occ} ghost />
+      <DropBody drop={occ} extra={showDate ? formatDate(occ.date) : undefined} ghost />
       <View style={styles.side}>
         <Text style={[styles.amount, styles.ghostText, occ.type === 'income' ? styles.income : styles.expense]}>{amountText(occ)}</Text>
-        <Text style={styles.meta}>{formatDate(occ.date)}</Text>
         <View style={styles.actions}>
           <Pressable
             accessibilityRole="button"
@@ -165,7 +169,7 @@ export const OccurrenceRow = memo(function OccurrenceRow({ occ, isApplying, onAp
 });
 
 const styles = StyleSheet.create({
-  row: { flexDirection: 'row', alignItems: 'center', gap: ms(space[4]), padding: ms(space[3]), borderWidth: ms(4) },
+  row: { flexDirection: 'row', alignItems: 'center', gap: ms(space[4]), padding: ms(space[2]), borderWidth: ms(4) },
   committed: { backgroundColor: color.bg, borderColor: color.border, boxShadow: shadow.card },
   ghost: { backgroundColor: color.bg, borderStyle: 'dashed', borderColor: color.outlineVariant },
   pressed: { transform: [{ translateY: 1 }] },
@@ -179,15 +183,16 @@ const styles = StyleSheet.create({
   iconIncome: { backgroundColor: color.primaryContainer },
   iconExpense: { backgroundColor: color.errorContainer },
   body: { flex: 1, minWidth: 0 },
-  title: { fontFamily: font.bodyBold, fontSize: ms(text.bodySm.fontSize), lineHeight: ms(text.bodySm.lineHeight), color: color.onSurface },
-  category: { fontFamily: font.body, fontSize: ms(text.bodySm.fontSize), lineHeight: ms(text.bodySm.lineHeight), color: color.onSurfaceVariant },
+  title: { fontFamily: font.bodyBold, fontSize: ms(text.bodySm.fontSize), lineHeight: ms(18), color: color.onSurface },
+  category: { fontFamily: font.body, fontSize: ms(text.labelCaps.fontSize), lineHeight: ms(16), color: color.onSurfaceVariant },
   ghostText: { opacity: 0.7 },
   side: { alignItems: 'flex-end', gap: ms(space[1]) },
-  badge: { alignSelf: 'flex-end', paddingVertical: 0 },
   amount: { fontFamily: font.mono, fontSize: ms(text.labelCaps.fontSize), lineHeight: ms(16) },
   income: { color: color.primary },
   expense: { color: color.error },
-  meta: { fontFamily: font.body, fontSize: ms(10), lineHeight: ms(14), color: color.outline },
+  dayHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingTop: ms(space[2]) },
+  dayLabel: { fontFamily: font.mono, fontSize: ms(text.labelCaps.fontSize), lineHeight: ms(16), color: color.outline, textTransform: 'uppercase' },
+  dayTotal: { fontFamily: font.mono, fontSize: ms(text.labelCaps.fontSize), lineHeight: ms(16), color: color.outline },
   actions: { flexDirection: 'row', alignItems: 'center', gap: ms(space[1]) },
   applyButton: { backgroundColor: color.primary, borderWidth: ms(2), borderColor: color.border, paddingHorizontal: ms(space[2]), height: ms(26), justifyContent: 'center' },
   applyLabel: { fontFamily: font.mono, fontSize: ms(10), color: color.onPrimary, textTransform: 'uppercase' },

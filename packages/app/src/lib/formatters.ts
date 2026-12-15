@@ -8,6 +8,15 @@ export function formatDate(dateStr: string): string {
   return new Date(year, month - 1, day).toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
 }
 
+/** Group heading for a YYYY-MM-DD day: "Today", "Yesterday", else "Mon Dec 14". */
+export function formatDayLabel(dateStr: string, today: Date = new Date()): string {
+  const day = dateStr.slice(0, 10);
+  if (day === toIsoDate(today)) return 'Today';
+  if (day === toIsoDate(new Date(today.getFullYear(), today.getMonth(), today.getDate() - 1))) return 'Yesterday';
+  const [year, month, date] = day.split('-').map(Number);
+  return new Date(year, month - 1, date).toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' }).replace(',', '');
+}
+
 export function formatTime(dateStr: string): string {
   return new Date(dateStr).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit', hour12: true });
 }
