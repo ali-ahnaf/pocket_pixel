@@ -1,0 +1,1584 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Pocket Pixel: stats redesign</title>
+    <style>
+      /* Fonts load from ./fonts when this file sits in docs/mock-screens; system fallbacks otherwise. */
+      @font-face {
+        font-family: 'Anybody';
+        font-weight: 800;
+        src: url('fonts/Anybody_800ExtraBold.ttf') format('truetype');
+      }
+      @font-face {
+        font-family: 'Inter';
+        font-weight: 400;
+        src: url('fonts/Inter_400Regular.ttf') format('truetype');
+      }
+      @font-face {
+        font-family: 'Inter';
+        font-weight: 700;
+        src: url('fonts/Inter_700Bold.ttf') format('truetype');
+      }
+      @font-face {
+        font-family: 'JetBrains Mono';
+        font-weight: 700;
+        src: url('fonts/JetBrainsMono_700Bold.ttf') format('truetype');
+      }
+
+      :root {
+        --bg: #141315;
+        --lowest: #0e0e10;
+        --low: #1c1b1e;
+        --surf: #201f22;
+        --high: #2a292c;
+        --highest: #353437;
+        --on: #e5e1e5;
+        --var: #c3c9b3;
+        --out: #8d937f;
+        --outv: #434938;
+        --pri: #a5d655;
+        --onpri: #223600;
+        --sec: #edbd9a;
+        --secc: #613f25;
+        --ter: #acc7ff;
+        --err: #ffb4ab;
+        --head: 'Anybody', 'Arial Black', Impact, sans-serif;
+        --mono: 'JetBrains Mono', ui-monospace, Menlo, monospace;
+        --bevel: inset 2px 2px 0 rgba(255, 255, 255, 0.08), inset -2px -2px 0 rgba(0, 0, 0, 0.5);
+      }
+      * {
+        box-sizing: border-box;
+        margin: 0;
+        padding: 0;
+      }
+      body {
+        background: #050507;
+        color: var(--on);
+        font:
+          400 14px/1.4 'Inter',
+          system-ui,
+          sans-serif;
+        padding: 32px 16px 64px;
+      }
+      button {
+        font: inherit;
+        color: inherit;
+        cursor: pointer;
+        background: none;
+        border: 0;
+      }
+      button:disabled {
+        cursor: not-allowed;
+      }
+      :focus-visible {
+        outline: 3px solid var(--ter);
+        outline-offset: 2px;
+      }
+      .px {
+        display: block;
+        flex-shrink: 0;
+        image-rendering: pixelated;
+      }
+      .num {
+        font-family: var(--mono);
+        font-weight: 700;
+      }
+
+      /* page chrome */
+      .intro {
+        max-width: 1280px;
+        margin: 0 auto 32px;
+      }
+      .intro h1 {
+        font: 800 28px var(--head);
+        color: var(--pri);
+        text-transform: uppercase;
+        letter-spacing: 0.04em;
+      }
+      .intro p {
+        color: var(--var);
+        margin-top: 6px;
+        max-width: 70ch;
+      }
+      .grid {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 48px;
+        justify-content: center;
+        align-items: flex-start;
+      }
+      .col {
+        width: 390px;
+      }
+      .col h2 {
+        font: 800 18px var(--head);
+        text-transform: uppercase;
+        letter-spacing: 0.06em;
+        margin: 0 0 10px;
+        color: var(--sec);
+      }
+      .col h3 {
+        font: 800 15px var(--head);
+        text-transform: uppercase;
+        letter-spacing: 0.06em;
+        margin: 22px 0 8px;
+        color: var(--sec);
+      }
+      .col ul {
+        list-style: none;
+        display: grid;
+        gap: 8px;
+        color: var(--var);
+      }
+      .col li {
+        padding-left: 16px;
+        position: relative;
+      }
+      .col li::before {
+        content: '';
+        position: absolute;
+        left: 0;
+        top: 7px;
+        width: 6px;
+        height: 6px;
+        background: var(--pri);
+      }
+      .col li b {
+        color: var(--on);
+      }
+      .before {
+        width: 390px;
+        height: 908px;
+        border: 0;
+        display: block;
+      }
+      .states {
+        display: flex;
+        gap: 8px;
+        margin-bottom: 14px;
+        flex-wrap: wrap;
+      }
+      .states .chip[aria-pressed='true'] {
+        background: var(--ter);
+        color: #00326d;
+      }
+      .foot {
+        font: 400 12px/1.4 'Inter';
+        color: var(--out);
+        margin-top: 10px;
+        max-width: 390px;
+      }
+
+      /* phone shell */
+      .phone {
+        position: relative;
+        width: 390px;
+        height: 844px;
+        background: var(--bg);
+        border: 4px solid #000;
+        box-shadow: 8px 8px 0 #000;
+        overflow: clip;
+      }
+      .appbar {
+        position: absolute;
+        inset: 0 0 auto 0;
+        height: 60px;
+        z-index: 5;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+        padding: 0 12px;
+        background: var(--surf);
+        border-bottom: 4px solid #000;
+      }
+      .apptitle {
+        font: 800 20px var(--head);
+        text-transform: uppercase;
+        color: var(--pri);
+        letter-spacing: 0.03em;
+      }
+      .avatar {
+        position: relative;
+        width: 40px;
+        height: 40px;
+        display: grid;
+        place-items: center;
+        background: var(--secc);
+        border: 3px solid #000;
+        box-shadow: var(--bevel);
+      }
+      .scroll {
+        position: absolute;
+        inset: 60px 0 76px 0;
+        overflow-y: auto;
+        scrollbar-width: none;
+        padding: 14px 16px 110px;
+        display: grid;
+        gap: 14px;
+        align-content: start;
+      }
+      .scroll::-webkit-scrollbar {
+        display: none;
+      }
+      .tabbar {
+        position: absolute;
+        inset: auto 0 0 0;
+        height: 76px;
+        z-index: 5;
+        background: var(--low);
+        border-top: 4px solid #000;
+        display: flex;
+        padding: 6px;
+        gap: 4px;
+      }
+      .tab {
+        flex: 1;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: 4px;
+        border: 3px solid transparent;
+        color: var(--out);
+        font: 700 10px var(--mono);
+        letter-spacing: 0.08em;
+        text-transform: uppercase;
+      }
+      .tab.on {
+        background: var(--pri);
+        color: var(--onpri);
+        border-color: #000;
+        box-shadow:
+          inset 2px 2px 0 rgba(255, 255, 255, 0.3),
+          inset -2px -2px 0 rgba(0, 0, 0, 0.35);
+      }
+      .fab {
+        position: absolute;
+        right: 16px;
+        bottom: 92px;
+        z-index: 6;
+        width: 56px;
+        height: 56px;
+        display: grid;
+        place-items: center;
+        background: var(--pri);
+        border: 4px solid #000;
+        box-shadow:
+          inset 2px 2px 0 rgba(255, 255, 255, 0.3),
+          inset -2px -2px 0 rgba(0, 0, 0, 0.4),
+          4px 4px 0 #000;
+      }
+
+      /* shared pieces */
+      .card {
+        background: var(--high);
+        border: 4px solid #000;
+        box-shadow: var(--bevel);
+        padding: 14px;
+        display: grid;
+        gap: 12px;
+      }
+      .row {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+      }
+      .between {
+        justify-content: space-between;
+      }
+      .lbl {
+        font: 700 11px var(--mono);
+        letter-spacing: 0.12em;
+        text-transform: uppercase;
+        color: var(--var);
+      }
+      .dim {
+        color: var(--out);
+      }
+      .pos {
+        color: var(--pri);
+      }
+      .neg {
+        color: var(--err);
+      }
+      .sqb {
+        width: 44px;
+        height: 44px;
+        flex: none;
+        display: grid;
+        place-items: center;
+        background: var(--surf);
+        border: 3px solid #000;
+        box-shadow: var(--bevel);
+      }
+      .sqb:active:not(:disabled) {
+        transform: translateY(2px);
+      }
+      .sqb:disabled {
+        opacity: 0.35;
+      }
+      .chip {
+        flex: none;
+        padding: 6px 12px;
+        background: var(--high);
+        border: 3px solid #000;
+        font: 700 11px var(--mono);
+        letter-spacing: 0.08em;
+        text-transform: uppercase;
+        box-shadow: var(--bevel);
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+      }
+      .chip[aria-pressed='true'] {
+        background: var(--pri);
+        color: var(--onpri);
+      }
+      .chip .sw {
+        width: 10px;
+        height: 10px;
+        border: 2px solid #000;
+      }
+      .empty {
+        text-align: center;
+        color: var(--var);
+        padding: 18px 8px;
+        font-size: 14px;
+        border: 3px dashed #000;
+      }
+
+      /* filters */
+      .period {
+        display: flex;
+        gap: 8px;
+        align-items: stretch;
+      }
+      .stepper {
+        flex: 1;
+        min-width: 0;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        background: var(--surf);
+        border: 4px solid #000;
+        box-shadow: var(--bevel);
+      }
+      .stepper .arrow {
+        width: 40px;
+        align-self: stretch;
+        display: grid;
+        place-items: center;
+      }
+      .stepper .arrow:disabled {
+        opacity: 0.3;
+      }
+      .stepper .mid {
+        text-align: center;
+        padding: 4px 0;
+        min-height: 44px;
+        display: grid;
+        align-content: center;
+      }
+      .stepper .m {
+        font: 800 14px/1.2 var(--head);
+        text-transform: uppercase;
+        color: var(--pri);
+        white-space: nowrap;
+      }
+      .stepper .sub {
+        font: 700 9px/1.4 var(--mono);
+        letter-spacing: 0.1em;
+        text-transform: uppercase;
+        color: var(--out);
+      }
+      .stepper .sub button {
+        color: var(--ter);
+        text-decoration: underline;
+        font: inherit;
+      }
+      .allbtn {
+        width: 54px;
+        flex: none;
+        background: var(--surf);
+        border: 4px solid #000;
+        box-shadow: var(--bevel);
+        font: 700 9px/1.2 var(--mono);
+        letter-spacing: 0.08em;
+        text-transform: uppercase;
+        display: grid;
+        place-items: center;
+        gap: 2px;
+        padding: 4px 0;
+      }
+      .allbtn[aria-pressed='true'] {
+        background: var(--ter);
+        color: #00326d;
+      }
+      .export {
+        width: 52px;
+        flex: none;
+        display: grid;
+        place-items: center;
+        background: var(--surf);
+        border: 4px solid #000;
+        box-shadow: var(--bevel);
+        font-size: 22px;
+        color: var(--pri);
+      }
+      .export:disabled {
+        opacity: 0.35;
+      }
+      .vmenu {
+        position: relative;
+        z-index: 4;
+      }
+      .vtrigger {
+        width: 100%;
+        min-height: 48px;
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        padding: 0 12px;
+        background: var(--surf);
+        border: 4px solid #000;
+        box-shadow: var(--bevel);
+        text-align: left;
+      }
+      .vtrigger .k {
+        font: 700 10px var(--mono);
+        letter-spacing: 0.1em;
+        text-transform: uppercase;
+        color: var(--out);
+      }
+      .vtrigger .v {
+        flex: 1;
+        min-width: 0;
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        font-size: 14px;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+      .vtrigger .sw,
+      .vitem .sw {
+        width: 12px;
+        height: 12px;
+        flex: none;
+        border: 2px solid #000;
+      }
+      .vtrigger .caret {
+        transform: rotate(90deg);
+      }
+      .vtrigger[aria-expanded='true'] {
+        border-color: var(--pri);
+      }
+      .vtrigger[aria-expanded='true'] .caret {
+        transform: rotate(-90deg);
+      }
+      .vpanel {
+        position: absolute;
+        top: calc(100% + 6px);
+        left: 0;
+        right: 0;
+        display: grid;
+        gap: 4px;
+        padding: 8px;
+        background: var(--high);
+        border: 4px solid #000;
+        box-shadow:
+          var(--bevel),
+          8px 8px 0 #000;
+      }
+      .vitem {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        min-height: 44px;
+        padding: 0 10px;
+        background: var(--lowest);
+        border: 3px solid #000;
+        text-align: left;
+        font-size: 14px;
+      }
+      .vitem .name {
+        flex: 1;
+      }
+      .vitem .box {
+        width: 22px;
+        height: 22px;
+        display: grid;
+        place-items: center;
+        background: var(--lowest);
+        border: 3px solid var(--out);
+      }
+      .vitem[aria-checked='true'] .box {
+        background: var(--pri);
+        border-color: #000;
+      }
+      .vitem[aria-checked='true'] {
+        border-color: var(--pri);
+      }
+      .vdone {
+        justify-self: end;
+        margin-top: 4px;
+        padding: 6px 14px;
+        background: var(--pri);
+        color: var(--onpri);
+        border: 3px solid #000;
+        font: 800 12px var(--head);
+        letter-spacing: 0.06em;
+        text-transform: uppercase;
+        box-shadow:
+          inset 2px 2px 0 rgba(255, 255, 255, 0.3),
+          inset -2px -2px 0 rgba(0, 0, 0, 0.4),
+          0 3px 0 #344e00;
+      }
+
+      /* hero */
+      .hero {
+        font: 800 36px/1.1 var(--head);
+        text-shadow: 3px 3px 0 #000;
+      }
+      .badge {
+        font: 700 10px var(--mono);
+        letter-spacing: 0.08em;
+        text-transform: uppercase;
+        padding: 3px 8px;
+        border: 2px solid #000;
+        background: var(--pri);
+        color: var(--onpri);
+      }
+      .badge.neg {
+        background: #93000a;
+        color: #ffdad6;
+      }
+      .flow {
+        display: flex;
+        height: 22px;
+        background: #000;
+        padding: 3px;
+        gap: 3px;
+      }
+      .flow i {
+        display: block;
+        min-width: 0;
+        box-shadow:
+          inset 0 2px 0 rgba(255, 255, 255, 0.25),
+          inset 0 -2px 0 rgba(0, 0, 0, 0.3);
+      }
+      .split {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 8px;
+      }
+      .split > div {
+        display: grid;
+        gap: 2px;
+        padding: 8px 10px;
+        background: var(--lowest);
+        border: 3px solid #000;
+        border-left: 6px solid var(--c);
+      }
+      .split b {
+        color: var(--c);
+        font-size: 16px;
+      }
+      .split .in {
+        --c: var(--pri);
+      }
+      .split .out {
+        --c: var(--err);
+      }
+      .spark {
+        position: relative;
+        height: 84px;
+        margin-top: 2px;
+      }
+      .spark svg {
+        position: absolute;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+      }
+      .spark .dot {
+        position: absolute;
+        width: 12px;
+        height: 12px;
+        background: var(--pri);
+        border: 3px solid #000;
+        transform: translate(-100%, -50%);
+      }
+      .spark .peak {
+        position: absolute;
+        top: -2px;
+        font: 700 10px var(--mono);
+        color: var(--out);
+        letter-spacing: 0.06em;
+      }
+      .axis {
+        display: flex;
+        justify-content: space-between;
+        font: 700 10px var(--mono);
+        color: var(--out);
+        letter-spacing: 0.06em;
+      }
+      .tiles {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 14px;
+      }
+      .tile {
+        display: grid;
+        gap: 4px;
+        padding: 12px;
+        background: var(--surf);
+        border: 4px solid #000;
+        box-shadow: var(--bevel);
+      }
+      .tile b {
+        font: 800 19px/1.2 var(--head);
+      }
+      .tile small {
+        font: 700 10px var(--mono);
+        color: var(--out);
+        letter-spacing: 0.06em;
+        text-transform: uppercase;
+      }
+
+      /* spending */
+      .title {
+        font: 800 18px var(--head);
+        text-transform: uppercase;
+        letter-spacing: 0.03em;
+        display: flex;
+        align-items: center;
+        gap: 8px;
+      }
+      .tabs2 {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 4px;
+        padding: 4px;
+        background: #000;
+      }
+      .tabs2 button {
+        padding: 8px;
+        font: 700 11px var(--mono);
+        letter-spacing: 0.1em;
+        text-transform: uppercase;
+        background: var(--surf);
+        color: var(--var);
+      }
+      .tabs2 button[aria-pressed='true'] {
+        background: var(--pri);
+        color: var(--onpri);
+        box-shadow:
+          inset 2px 2px 0 rgba(255, 255, 255, 0.3),
+          inset -2px -2px 0 rgba(0, 0, 0, 0.35);
+      }
+      .stack {
+        display: flex;
+        height: 30px;
+        background: #000;
+        padding: 3px;
+        gap: 3px;
+      }
+      .stack i {
+        display: block;
+        min-width: 4px;
+        box-shadow:
+          inset 0 2px 0 rgba(255, 255, 255, 0.3),
+          inset 0 -2px 0 rgba(0, 0, 0, 0.3);
+      }
+      .list {
+        display: grid;
+        gap: 8px;
+      }
+      .cat {
+        display: grid;
+        grid-template-columns: 14px 1fr auto 40px;
+        gap: 10px;
+        align-items: center;
+        padding: 8px 10px;
+        background: var(--lowest);
+        border: 3px solid #000;
+      }
+      .cat .sw {
+        width: 14px;
+        height: 14px;
+        border: 2px solid #000;
+      }
+      .cat .n {
+        font-size: 14px;
+      }
+      .cat .pct {
+        text-align: right;
+        color: var(--out);
+        font: 700 11px var(--mono);
+      }
+      .plot {
+        display: grid;
+        grid-template-columns: 34px 1fr;
+        gap: 4px;
+        height: 150px;
+      }
+      .yax {
+        display: flex;
+        flex-direction: column;
+        justify-content: space-between;
+        align-items: flex-end;
+        font: 700 9px var(--mono);
+        color: var(--out);
+      }
+      .bars {
+        display: flex;
+        gap: 2px;
+        align-items: stretch;
+        border-left: 2px solid #000;
+        border-bottom: 2px solid #000;
+        background: repeating-linear-gradient(to top, transparent 0 calc(50% - 1px), rgba(255, 255, 255, 0.05) calc(50% - 1px) 50%);
+      }
+      .bar {
+        flex: 1;
+        min-width: 0;
+        display: flex;
+        flex-direction: column-reverse;
+        padding: 0;
+      }
+      .bar i {
+        display: block;
+        width: 100%;
+      }
+      .bar[aria-pressed='true'] {
+        outline: 2px solid var(--on);
+        outline-offset: 1px;
+      }
+      .xax {
+        display: flex;
+        justify-content: space-between;
+        margin-left: 38px;
+        font: 700 9px var(--mono);
+        color: var(--out);
+      }
+      .readout {
+        display: grid;
+        gap: 6px;
+        padding: 8px 10px;
+        background: var(--lowest);
+        border: 3px solid #000;
+      }
+      .legend {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 4px 14px;
+        font: 700 10px var(--mono);
+        letter-spacing: 0.06em;
+        text-transform: uppercase;
+        color: var(--var);
+      }
+      .legend span {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+      }
+      .legend i,
+      .readout i {
+        display: inline-block;
+        width: 10px;
+        height: 10px;
+        border: 2px solid #000;
+      }
+
+      /* vaults and drains */
+      .vault {
+        display: grid;
+        gap: 8px;
+        padding: 10px 12px;
+        background: var(--lowest);
+        border: 3px solid #000;
+      }
+      .vault .nm {
+        font: 700 12px var(--mono);
+        letter-spacing: 0.08em;
+        text-transform: uppercase;
+      }
+      .vault .io {
+        font-size: 12px;
+        color: var(--var);
+      }
+      .vault .sv {
+        font: 800 18px var(--head);
+      }
+      .seg {
+        display: flex;
+        gap: 2px;
+        height: 14px;
+        padding: 2px;
+        background: #000;
+      }
+      .seg i {
+        flex: 1;
+        background: var(--highest);
+      }
+      .seg i.on {
+        background: var(--pri);
+        box-shadow:
+          inset 0 2px 0 rgba(255, 255, 255, 0.3),
+          inset 0 -2px 0 rgba(0, 0, 0, 0.3);
+      }
+      .seg.over i.on {
+        background: var(--err);
+      }
+      .bnote {
+        display: flex;
+        justify-content: space-between;
+        font: 700 10px var(--mono);
+        color: var(--var);
+        letter-spacing: 0.04em;
+        text-transform: uppercase;
+      }
+      .bnote .neg {
+        color: var(--err);
+      }
+      .drain {
+        display: grid;
+        grid-template-columns: 22px 40px 1fr auto;
+        gap: 10px;
+        align-items: center;
+        padding: 8px 10px;
+        background: var(--lowest);
+        border: 3px solid #000;
+      }
+      .drain .rk {
+        font: 800 16px var(--head);
+        color: var(--out);
+        text-align: center;
+      }
+      .drain .ic {
+        width: 40px;
+        height: 40px;
+        display: grid;
+        place-items: center;
+        border: 3px solid #000;
+      }
+      .drain .t {
+        font-size: 14px;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+      .drain .m {
+        font-size: 11px;
+        color: var(--out);
+      }
+      .drain .a {
+        font: 700 12px var(--mono);
+        color: var(--err);
+      }
+      .drain .rel {
+        grid-column: 3 / 5;
+        height: 4px;
+        background: #000;
+      }
+      .drain .rel i {
+        display: block;
+        height: 100%;
+        background: var(--err);
+      }
+    </style>
+  </head>
+  <body>
+    <svg width="0" height="0" style="position: absolute" aria-hidden="true">
+      <defs>
+        <symbol id="i-MoneyBag" viewBox="0 0 16 16">
+          <path
+            fill="#0e0e10"
+            d="M5 0h2v1h-2zM9 0h2v1h-2zM4 1h1v1h-1zM7 1h2v1h-2zM11 1h1v1h-1zM4 2h1v1h-1zM11 2h1v1h-1zM5 3h1v1h-1zM10 3h1v1h-1zM5 4h6v1h-6zM4 5h1v1h-1zM11 5h1v1h-1zM3 6h1v1h-1zM7 6h1v1h-1zM12 6h1v1h-1zM2 7h1v1h-1zM7 7h3v1h-3zM13 7h1v1h-1zM1 8h1v1h-1zM6 8h1v1h-1zM14 8h1v1h-1zM1 9h1v1h-1zM7 9h2v1h-2zM14 9h1v1h-1zM1 10h1v1h-1zM9 10h1v1h-1zM14 10h1v1h-1zM1 11h1v1h-1zM6 11h3v1h-3zM14 11h1v1h-1zM2 12h1v1h-1zM8 12h1v1h-1zM13 12h1v1h-1zM3 13h1v1h-1zM12 13h1v1h-1zM4 14h8v1h-8z"
+          />
+          <path fill="#f0d29a" d="M5 1h1v1h-1zM9 1h1v1h-1zM7 2h2v1h-2zM6 3h1v1h-1zM5 5h1v1h-1zM4 6h1v1h-1zM3 7h1v1h-1zM2 8h1v1h-1zM2 9h1v1h-1zM2 10h1v1h-1z" />
+          <path
+            fill="#c99a5b"
+            d="M6 1h1v1h-1zM10 1h1v1h-1zM5 2h2v1h-2zM9 2h1v1h-1zM7 3h2v1h-2zM6 5h5v1h-5zM5 6h2v1h-2zM8 6h4v1h-4zM4 7h3v1h-3zM10 7h3v1h-3zM3 8h3v1h-3zM7 8h7v1h-7zM3 9h4v1h-4zM9 9h4v1h-4zM3 10h6v1h-6zM10 10h3v1h-3zM2 11h4v1h-4zM9 11h4v1h-4zM3 12h5v1h-5zM9 12h3v1h-3zM4 13h1v1h-1z"
+          />
+          <path fill="#8a6232" d="M10 2h1v1h-1zM9 3h1v1h-1zM13 9h1v1h-1zM13 10h1v1h-1zM13 11h1v1h-1zM12 12h1v1h-1zM5 13h7v1h-7z" />
+        </symbol>
+        <symbol id="i-Flame" viewBox="0 0 16 16">
+          <path
+            fill="#0e0e10"
+            d="M8 0h1v1h-1zM7 1h1v1h-1zM9 1h1v1h-1zM6 2h1v1h-1zM9 2h1v1h-1zM6 3h1v1h-1zM10 3h1v1h-1zM12 3h1v1h-1zM5 4h1v1h-1zM10 4h2v1h-2zM13 4h1v1h-1zM5 5h1v1h-1zM13 5h1v1h-1zM4 6h1v1h-1zM13 6h1v1h-1zM3 7h1v1h-1zM13 7h1v1h-1zM2 8h1v1h-1zM13 8h1v1h-1zM2 9h1v1h-1zM14 9h1v1h-1zM2 10h1v1h-1zM14 10h1v1h-1zM2 11h1v1h-1zM14 11h1v1h-1zM3 12h1v1h-1zM13 12h1v1h-1zM4 13h1v1h-1zM12 13h1v1h-1zM5 14h7v1h-7z"
+          />
+          <path
+            fill="#d9381e"
+            d="M8 1h1v1h-1zM7 2h2v1h-2zM7 3h1v1h-1zM9 3h1v1h-1zM6 4h1v1h-1zM9 4h1v1h-1zM12 4h1v1h-1zM6 5h1v1h-1zM10 5h1v1h-1zM12 5h1v1h-1zM5 6h1v1h-1zM12 6h1v1h-1zM4 7h1v1h-1zM12 7h1v1h-1zM3 8h1v1h-1zM12 8h1v1h-1zM3 9h1v1h-1zM13 9h1v1h-1zM3 10h1v1h-1zM13 10h1v1h-1zM3 11h1v1h-1zM13 11h1v1h-1zM4 12h1v1h-1zM12 12h1v1h-1zM5 13h7v1h-7z"
+          />
+          <path
+            fill="#ff9b2e"
+            d="M8 3h1v1h-1zM7 4h2v1h-2zM7 5h3v1h-3zM11 5h1v1h-1zM6 6h6v1h-6zM5 7h3v1h-3zM9 7h3v1h-3zM4 8h3v1h-3zM10 8h2v1h-2zM4 9h2v1h-2zM10 9h3v1h-3zM4 10h2v1h-2zM11 10h2v1h-2zM4 11h2v1h-2zM11 11h2v1h-2zM5 12h2v1h-2zM10 12h2v1h-2z"
+          />
+          <path fill="#fff3a8" d="M8 7h1v1h-1zM7 8h3v1h-3zM6 9h4v1h-4zM6 10h2v1h-2zM9 10h2v1h-2zM6 11h2v1h-2zM10 11h1v1h-1zM7 12h3v1h-3z" />
+          <path fill="#ffffff" d="M8 10h1v1h-1zM8 11h2v1h-2z" />
+        </symbol>
+        <symbol id="i-Gem" viewBox="0 0 16 16">
+          <path
+            fill="#0e0e10"
+            d="M3 2h10v1h-10zM2 3h1v1h-1zM6 3h1v1h-1zM10 3h1v1h-1zM13 3h1v1h-1zM1 4h1v1h-1zM6 4h1v1h-1zM10 4h1v1h-1zM14 4h1v1h-1zM0 5h16v1h-16zM0 6h1v1h-1zM15 6h1v1h-1zM1 7h1v1h-1zM14 7h1v1h-1zM2 8h1v1h-1zM13 8h1v1h-1zM3 9h1v1h-1zM12 9h1v1h-1zM4 10h1v1h-1zM11 10h1v1h-1zM5 11h1v1h-1zM10 11h1v1h-1zM6 12h1v1h-1zM9 12h1v1h-1zM7 13h2v1h-2z"
+          />
+          <path fill="#ffffff" d="M3 3h1v1h-1zM2 4h1v1h-1z" />
+          <path fill="#c8fbff" d="M4 3h2v1h-2zM7 3h2v1h-2zM3 4h3v1h-3zM7 4h2v1h-2zM1 6h5v1h-5zM2 7h4v1h-4zM3 8h3v1h-3zM4 9h2v1h-2zM5 10h1v1h-1zM6 11h1v1h-1z" />
+          <path fill="#4fd8e8" d="M9 3h1v1h-1zM11 3h2v1h-2zM9 4h1v1h-1zM11 4h3v1h-3zM6 6h7v1h-7zM6 7h6v1h-6zM6 8h5v1h-5zM6 9h4v1h-4zM6 10h3v1h-3zM7 11h1v1h-1zM7 12h1v1h-1z" />
+          <path fill="#1f8fa8" d="M13 6h2v1h-2zM12 7h2v1h-2zM11 8h2v1h-2zM10 9h2v1h-2zM9 10h2v1h-2zM8 11h2v1h-2zM8 12h1v1h-1z" />
+        </symbol>
+        <symbol id="i-ArrowUpRight" viewBox="0 0 16 16">
+          <path
+            fill="#0e0e10"
+            d="M5 1h9v1h-9zM4 2h1v1h-1zM14 2h1v1h-1zM5 3h1v1h-1zM14 3h1v1h-1zM6 4h1v1h-1zM14 4h1v1h-1zM7 5h1v1h-1zM14 5h1v1h-1zM7 6h1v1h-1zM14 6h1v1h-1zM6 7h1v1h-1zM14 7h1v1h-1zM5 8h1v1h-1zM9 8h2v1h-2zM14 8h1v1h-1zM4 9h1v1h-1zM8 9h1v1h-1zM11 9h1v1h-1zM14 9h1v1h-1zM3 10h1v1h-1zM7 10h1v1h-1zM12 10h1v1h-1zM14 10h1v1h-1zM2 11h1v1h-1zM6 11h1v1h-1zM13 11h1v1h-1zM1 12h1v1h-1zM5 12h1v1h-1zM1 13h1v1h-1zM4 13h1v1h-1zM2 14h2v1h-2z"
+          />
+          <path fill="#ffffff" d="M5 2h1v1h-1z" />
+          <path fill="#d4f59a" d="M6 2h7v1h-7zM8 5h1v1h-1zM8 6h1v1h-1zM7 7h1v1h-1zM6 8h1v1h-1zM5 9h1v1h-1zM4 10h1v1h-1zM3 11h1v1h-1zM2 12h1v1h-1z" />
+          <path
+            fill="#8fd14f"
+            d="M13 2h1v1h-1zM6 3h7v1h-7zM7 4h6v1h-6zM9 5h4v1h-4zM9 6h4v1h-4zM8 7h1v1h-1zM11 7h2v1h-2zM7 8h1v1h-1zM11 8h2v1h-2zM6 9h1v1h-1zM12 9h1v1h-1zM5 10h1v1h-1zM13 10h1v1h-1zM4 11h1v1h-1zM3 12h1v1h-1zM2 13h1v1h-1z"
+          />
+          <path
+            fill="#4c9a2a"
+            d="M13 3h1v1h-1zM13 4h1v1h-1zM13 5h1v1h-1zM13 6h1v1h-1zM9 7h2v1h-2zM13 7h1v1h-1zM8 8h1v1h-1zM13 8h1v1h-1zM7 9h1v1h-1zM13 9h1v1h-1zM6 10h1v1h-1zM5 11h1v1h-1zM4 12h1v1h-1zM3 13h1v1h-1z"
+          />
+        </symbol>
+        <symbol id="i-ArrowDownRight" viewBox="0 0 16 16">
+          <path
+            fill="#0e0e10"
+            d="M2 1h2v1h-2zM1 2h1v1h-1zM4 2h1v1h-1zM1 3h1v1h-1zM5 3h1v1h-1zM2 4h1v1h-1zM6 4h1v1h-1zM13 4h1v1h-1zM3 5h1v1h-1zM7 5h1v1h-1zM12 5h1v1h-1zM14 5h1v1h-1zM4 6h1v1h-1zM8 6h1v1h-1zM11 6h1v1h-1zM14 6h1v1h-1zM5 7h1v1h-1zM9 7h2v1h-2zM14 7h1v1h-1zM6 8h1v1h-1zM14 8h1v1h-1zM7 9h1v1h-1zM14 9h1v1h-1zM7 10h1v1h-1zM14 10h1v1h-1zM6 11h1v1h-1zM14 11h1v1h-1zM5 12h1v1h-1zM14 12h1v1h-1zM4 13h1v1h-1zM14 13h1v1h-1zM5 14h9v1h-9z"
+          />
+          <path fill="#ff8a8a" d="M2 2h1v1h-1zM12 6h1v1h-1zM11 7h1v1h-1zM9 8h2v1h-2zM8 9h1v1h-1zM8 10h1v1h-1zM7 11h1v1h-1zM6 12h1v1h-1z" />
+          <path
+            fill="#e83b3b"
+            d="M3 2h1v1h-1zM2 3h3v1h-3zM3 4h3v1h-3zM4 5h3v1h-3zM13 5h1v1h-1zM5 6h3v1h-3zM6 7h3v1h-3zM12 7h1v1h-1zM7 8h2v1h-2zM11 8h2v1h-2zM9 9h4v1h-4zM9 10h4v1h-4zM8 11h5v1h-5zM7 12h6v1h-6z"
+          />
+          <path fill="#a01c2c" d="M13 6h1v1h-1zM13 7h1v1h-1zM13 8h1v1h-1zM13 9h1v1h-1zM13 10h1v1h-1zM13 11h1v1h-1zM13 12h1v1h-1zM6 13h8v1h-8z" />
+          <path fill="#ffffff" d="M5 13h1v1h-1z" />
+        </symbol>
+        <symbol id="i-TrendingUp" viewBox="0 0 16 16">
+          <path
+            fill="#0e0e10"
+            d="M9 4h5v1h-5zM8 5h1v1h-1zM14 5h1v1h-1zM4 6h3v1h-3zM9 6h1v1h-1zM14 6h1v1h-1zM3 7h1v1h-1zM7 7h1v1h-1zM9 7h1v1h-1zM14 7h1v1h-1zM2 8h1v1h-1zM8 8h1v1h-1zM14 8h1v1h-1zM1 9h1v1h-1zM5 9h1v1h-1zM11 9h2v1h-2zM14 9h1v1h-1zM0 10h1v1h-1zM4 10h1v1h-1zM6 10h1v1h-1zM10 10h1v1h-1zM13 10h1v1h-1zM0 11h1v1h-1zM3 11h1v1h-1zM7 11h3v1h-3zM1 12h2v1h-2z"
+          />
+          <path fill="#ffffff" d="M9 5h1v1h-1z" />
+          <path fill="#d4f59a" d="M10 5h3v1h-3zM10 6h1v1h-1zM4 7h2v1h-2zM10 7h1v1h-1zM3 8h1v1h-1zM9 8h1v1h-1zM2 9h1v1h-1zM8 9h1v1h-1zM1 10h1v1h-1z" />
+          <path
+            fill="#8fd14f"
+            d="M13 5h1v1h-1zM11 6h2v1h-2zM6 7h1v1h-1zM11 7h2v1h-2zM4 8h1v1h-1zM6 8h2v1h-2zM10 8h1v1h-1zM3 9h1v1h-1zM6 9h2v1h-2zM9 9h1v1h-1zM13 9h1v1h-1zM2 10h1v1h-1zM7 10h1v1h-1zM1 11h1v1h-1z"
+          />
+          <path fill="#4c9a2a" d="M13 6h1v1h-1zM13 7h1v1h-1zM5 8h1v1h-1zM11 8h3v1h-3zM4 9h1v1h-1zM10 9h1v1h-1zM3 10h1v1h-1zM8 10h2v1h-2zM2 11h1v1h-1z" />
+        </symbol>
+        <symbol id="i-Vault" viewBox="0 0 16 16">
+          <path
+            fill="#0e0e10"
+            d="M1 1h14v1h-14zM1 2h1v1h-1zM14 2h1v1h-1zM1 3h1v1h-1zM6 3h4v1h-4zM14 3h1v1h-1zM1 4h1v1h-1zM5 4h1v1h-1zM10 4h1v1h-1zM14 4h1v1h-1zM1 5h1v1h-1zM4 5h1v1h-1zM11 5h1v1h-1zM14 5h1v1h-1zM1 6h1v1h-1zM4 6h1v1h-1zM11 6h1v1h-1zM14 6h1v1h-1zM1 7h1v1h-1zM4 7h1v1h-1zM11 7h1v1h-1zM14 7h1v1h-1zM1 8h1v1h-1zM4 8h1v1h-1zM11 8h1v1h-1zM14 8h1v1h-1zM1 9h1v1h-1zM5 9h1v1h-1zM10 9h1v1h-1zM14 9h1v1h-1zM1 10h1v1h-1zM6 10h4v1h-4zM14 10h1v1h-1zM1 11h1v1h-1zM14 11h1v1h-1zM1 12h1v1h-1zM14 12h1v1h-1zM1 13h14v1h-14zM2 14h2v1h-2zM12 14h2v1h-2z"
+          />
+          <path fill="#ffffff" d="M2 2h1v1h-1zM7 6h2v1h-2zM7 7h2v1h-2z" />
+          <path fill="#d6d9e0" d="M3 2h10v1h-10zM2 3h1v1h-1zM2 4h1v1h-1zM2 5h1v1h-1zM2 6h1v1h-1zM2 7h1v1h-1zM2 8h1v1h-1zM2 9h1v1h-1zM2 10h1v1h-1zM2 11h1v1h-1z" />
+          <path
+            fill="#9aa1ad"
+            d="M13 2h1v1h-1zM3 3h3v1h-3zM10 3h3v1h-3zM3 4h2v1h-2zM11 4h2v1h-2zM3 5h1v1h-1zM12 5h1v1h-1zM3 6h1v1h-1zM12 6h1v1h-1zM3 7h1v1h-1zM12 7h1v1h-1zM3 8h1v1h-1zM12 8h1v1h-1zM3 9h2v1h-2zM11 9h2v1h-2zM3 10h3v1h-3zM10 10h3v1h-3zM3 11h10v1h-10z"
+          />
+          <path
+            fill="#5d6370"
+            d="M13 3h1v1h-1zM6 4h1v1h-1zM9 4h1v1h-1zM13 4h1v1h-1zM5 5h2v1h-2zM9 5h2v1h-2zM13 5h1v1h-1zM13 6h1v1h-1zM13 7h1v1h-1zM5 8h2v1h-2zM9 8h2v1h-2zM13 8h1v1h-1zM6 9h1v1h-1zM9 9h1v1h-1zM13 9h1v1h-1zM13 10h1v1h-1zM13 11h1v1h-1zM2 12h12v1h-12z"
+          />
+          <path fill="#f5c542" d="M7 4h2v1h-2zM7 5h2v1h-2zM5 6h2v1h-2zM9 6h2v1h-2zM5 7h2v1h-2zM9 7h2v1h-2zM7 8h2v1h-2zM7 9h2v1h-2z" />
+        </symbol>
+        <symbol id="i-Calendar" viewBox="0 0 16 16">
+          <path
+            fill="#0e0e10"
+            d="M3 1h3v1h-3zM10 1h3v1h-3zM3 2h1v1h-1zM5 2h1v1h-1zM10 2h1v1h-1zM12 2h1v1h-1zM1 3h3v1h-3zM5 3h6v1h-6zM12 3h3v1h-3zM1 4h1v1h-1zM4 4h1v1h-1zM11 4h1v1h-1zM14 4h1v1h-1zM1 5h1v1h-1zM14 5h1v1h-1zM1 6h14v1h-14zM1 7h1v1h-1zM14 7h1v1h-1zM1 8h1v1h-1zM14 8h1v1h-1zM1 9h1v1h-1zM14 9h1v1h-1zM1 10h1v1h-1zM14 10h1v1h-1zM1 11h1v1h-1zM14 11h1v1h-1zM1 12h1v1h-1zM14 12h1v1h-1zM1 13h1v1h-1zM14 13h1v1h-1zM1 14h14v1h-14z"
+          />
+          <path
+            fill="#a7adba"
+            d="M4 2h1v1h-1zM11 2h1v1h-1zM4 3h1v1h-1zM11 3h1v1h-1zM3 8h2v1h-2zM7 8h2v1h-2zM11 8h2v1h-2zM3 9h2v1h-2zM7 9h2v1h-2zM11 9h2v1h-2zM3 11h2v1h-2zM11 11h2v1h-2zM3 12h2v1h-2zM11 12h2v1h-2zM13 13h1v1h-1z"
+          />
+          <path fill="#e8484a" d="M2 4h2v1h-2zM5 4h6v1h-6zM12 4h1v1h-1zM2 5h11v1h-11zM7 11h2v1h-2zM7 12h2v1h-2z" />
+          <path fill="#a32630" d="M13 4h1v1h-1zM13 5h1v1h-1z" />
+          <path
+            fill="#f2f2f5"
+            d="M2 7h12v1h-12zM2 8h1v1h-1zM5 8h2v1h-2zM9 8h2v1h-2zM13 8h1v1h-1zM2 9h1v1h-1zM5 9h2v1h-2zM9 9h2v1h-2zM13 9h1v1h-1zM2 10h12v1h-12zM2 11h1v1h-1zM5 11h2v1h-2zM9 11h2v1h-2zM13 11h1v1h-1zM2 12h1v1h-1zM5 12h2v1h-2zM9 12h2v1h-2zM13 12h1v1h-1zM2 13h11v1h-11z"
+          />
+        </symbol>
+        <symbol id="i-ChevronLeft" viewBox="0 0 16 16">
+          <path
+            fill="#0e0e10"
+            d="M9 1h2v1h-2zM8 2h1v1h-1zM11 2h1v1h-1zM7 3h1v1h-1zM11 3h1v1h-1zM6 4h1v1h-1zM11 4h1v1h-1zM5 5h1v1h-1zM10 5h1v1h-1zM4 6h1v1h-1zM9 6h1v1h-1zM3 7h1v1h-1zM8 7h1v1h-1zM3 8h1v1h-1zM8 8h1v1h-1zM4 9h1v1h-1zM9 9h1v1h-1zM5 10h1v1h-1zM10 10h1v1h-1zM6 11h1v1h-1zM11 11h1v1h-1zM7 12h1v1h-1zM11 12h1v1h-1zM8 13h1v1h-1zM11 13h1v1h-1zM9 14h2v1h-2z"
+          />
+          <path fill="#f0f0f4" d="M9 2h1v1h-1zM8 3h1v1h-1zM7 4h1v1h-1zM6 5h1v1h-1zM5 6h1v1h-1zM4 7h1v1h-1z" />
+          <path fill="#c4c7ce" d="M10 2h1v1h-1zM9 3h1v1h-1zM8 4h2v1h-2zM7 5h2v1h-2zM6 6h2v1h-2zM5 7h2v1h-2zM4 8h3v1h-3zM5 9h4v1h-4zM6 10h4v1h-4zM7 11h4v1h-4zM8 12h2v1h-2zM9 13h1v1h-1z" />
+          <path fill="#8a8f99" d="M10 3h1v1h-1zM10 4h1v1h-1zM9 5h1v1h-1zM8 6h1v1h-1zM7 7h1v1h-1zM7 8h1v1h-1zM10 12h1v1h-1zM10 13h1v1h-1z" />
+        </symbol>
+        <symbol id="i-ChevronRight" viewBox="0 0 16 16">
+          <path
+            fill="#0e0e10"
+            d="M5 1h2v1h-2zM4 2h1v1h-1zM7 2h1v1h-1zM4 3h1v1h-1zM8 3h1v1h-1zM4 4h1v1h-1zM9 4h1v1h-1zM5 5h1v1h-1zM10 5h1v1h-1zM6 6h1v1h-1zM11 6h1v1h-1zM7 7h1v1h-1zM12 7h1v1h-1zM7 8h1v1h-1zM12 8h1v1h-1zM6 9h1v1h-1zM11 9h1v1h-1zM5 10h1v1h-1zM10 10h1v1h-1zM4 11h1v1h-1zM9 11h1v1h-1zM4 12h1v1h-1zM8 12h1v1h-1zM4 13h1v1h-1zM7 13h1v1h-1zM5 14h2v1h-2z"
+          />
+          <path fill="#f0f0f4" d="M5 2h1v1h-1zM5 3h1v1h-1zM8 7h1v1h-1zM8 8h1v1h-1zM7 9h1v1h-1zM6 10h1v1h-1zM5 11h1v1h-1zM5 12h1v1h-1z" />
+          <path fill="#c4c7ce" d="M6 2h1v1h-1zM6 3h2v1h-2zM5 4h4v1h-4zM6 5h4v1h-4zM7 6h4v1h-4zM9 7h3v1h-3zM9 8h2v1h-2zM8 9h2v1h-2zM7 10h2v1h-2zM6 11h2v1h-2zM6 12h1v1h-1zM5 13h1v1h-1z" />
+          <path fill="#8a8f99" d="M11 8h1v1h-1zM10 9h1v1h-1zM9 10h1v1h-1zM8 11h1v1h-1zM7 12h1v1h-1zM6 13h1v1h-1z" />
+        </symbol>
+        <symbol id="i-Wizard" viewBox="0 0 16 16">
+          <path
+            fill="#0e0e10"
+            d="M9 0h2v1h-2zM8 1h1v1h-1zM11 1h1v1h-1zM7 2h1v1h-1zM11 2h1v1h-1zM6 3h1v1h-1zM11 3h1v1h-1zM5 4h1v1h-1zM11 4h1v1h-1zM2 5h3v1h-3zM12 5h2v1h-2zM1 6h1v1h-1zM14 6h1v1h-1zM2 7h2v1h-2zM12 7h2v1h-2zM3 8h1v1h-1zM6 8h1v1h-1zM9 8h1v1h-1zM12 8h1v1h-1zM3 9h1v1h-1zM12 9h1v1h-1zM2 10h1v1h-1zM13 10h1v1h-1zM2 11h1v1h-1zM13 11h1v1h-1zM3 12h1v1h-1zM12 12h1v1h-1zM4 13h1v1h-1zM11 13h1v1h-1zM5 14h2v1h-2zM9 14h2v1h-2zM7 15h2v1h-2z"
+          />
+          <path fill="#7a6cff" d="M9 1h1v1h-1zM8 2h2v1h-2zM7 3h3v1h-3zM6 4h2v1h-2zM9 4h1v1h-1zM5 5h5v1h-5z" />
+          <path fill="#3f2fa8" d="M10 1h1v1h-1zM10 2h1v1h-1zM10 3h1v1h-1zM10 4h1v1h-1zM10 5h2v1h-2zM2 6h12v1h-12z" />
+          <path fill="#ffffff" d="M8 4h1v1h-1zM5 9h6v1h-6zM4 10h8v1h-8zM4 11h8v1h-8zM5 12h6v1h-6zM6 13h4v1h-4z" />
+          <path fill="#ffcf9e" d="M4 7h8v1h-8zM4 8h2v1h-2zM7 8h2v1h-2zM10 8h2v1h-2zM4 9h1v1h-1zM11 9h1v1h-1z" />
+          <path fill="#b9bcc6" d="M3 10h1v1h-1zM12 10h1v1h-1zM3 11h1v1h-1zM12 11h1v1h-1zM4 12h1v1h-1zM11 12h1v1h-1zM5 13h1v1h-1zM10 13h1v1h-1zM7 14h2v1h-2z" />
+        </symbol>
+        <symbol id="i-Coins" viewBox="0 0 16 16">
+          <path
+            fill="#0e0e10"
+            d="M5 1h6v1h-6zM3 2h2v1h-2zM11 2h2v1h-2zM2 3h1v1h-1zM13 3h1v1h-1zM2 4h1v1h-1zM6 4h4v1h-4zM13 4h1v1h-1zM1 5h1v1h-1zM5 5h1v1h-1zM10 5h1v1h-1zM14 5h1v1h-1zM1 6h1v1h-1zM5 6h1v1h-1zM10 6h1v1h-1zM14 6h1v1h-1zM1 7h1v1h-1zM6 7h2v1h-2zM10 7h1v1h-1zM14 7h1v1h-1zM1 8h1v1h-1zM8 8h2v1h-2zM14 8h1v1h-1zM1 9h1v1h-1zM5 9h1v1h-1zM10 9h1v1h-1zM14 9h1v1h-1zM1 10h1v1h-1zM5 10h1v1h-1zM10 10h1v1h-1zM14 10h1v1h-1zM2 11h1v1h-1zM6 11h4v1h-4zM13 11h1v1h-1zM2 12h1v1h-1zM13 12h1v1h-1zM3 13h2v1h-2zM11 13h2v1h-2zM5 14h6v1h-6z"
+          />
+          <path fill="#fff3a8" d="M5 2h3v1h-3zM3 3h2v1h-2zM3 4h1v1h-1zM2 5h1v1h-1zM2 6h1v1h-1zM2 7h1v1h-1zM2 8h1v1h-1zM2 9h1v1h-1zM2 10h1v1h-1z" />
+          <path
+            fill="#f5c542"
+            d="M8 2h3v1h-3zM5 3h7v1h-7zM4 4h2v1h-2zM10 4h2v1h-2zM3 5h2v1h-2zM6 5h4v1h-4zM11 5h2v1h-2zM3 6h2v1h-2zM6 6h4v1h-4zM11 6h2v1h-2zM3 7h3v1h-3zM8 7h2v1h-2zM11 7h2v1h-2zM3 8h5v1h-5zM10 8h3v1h-3zM3 9h2v1h-2zM6 9h4v1h-4zM11 9h2v1h-2zM3 10h2v1h-2zM6 10h4v1h-4zM11 10h2v1h-2zM3 11h3v1h-3zM10 11h2v1h-2zM4 12h7v1h-7z"
+          />
+          <path fill="#c98a1b" d="M12 3h1v1h-1zM12 4h1v1h-1zM13 5h1v1h-1zM13 6h1v1h-1zM13 7h1v1h-1zM13 8h1v1h-1zM13 9h1v1h-1zM13 10h1v1h-1zM12 11h1v1h-1zM3 12h1v1h-1zM11 12h2v1h-2zM5 13h6v1h-6z" />
+        </symbol>
+        <symbol id="i-Home" viewBox="0 0 16 16">
+          <path
+            fill="#0e0e10"
+            d="M7 0h2v1h-2zM6 1h1v1h-1zM9 1h1v1h-1zM5 2h1v1h-1zM10 2h1v1h-1zM4 3h1v1h-1zM11 3h1v1h-1zM3 4h1v1h-1zM12 4h1v1h-1zM2 5h1v1h-1zM13 5h1v1h-1zM1 6h1v1h-1zM14 6h1v1h-1zM0 7h16v1h-16zM2 8h1v1h-1zM13 8h1v1h-1zM2 9h1v1h-1zM4 9h3v1h-3zM8 9h4v1h-4zM13 9h1v1h-1zM2 10h1v1h-1zM4 10h1v1h-1zM6 10h1v1h-1zM8 10h1v1h-1zM11 10h1v1h-1zM13 10h1v1h-1zM2 11h1v1h-1zM4 11h3v1h-3zM8 11h1v1h-1zM11 11h1v1h-1zM13 11h1v1h-1zM2 12h1v1h-1zM8 12h1v1h-1zM11 12h1v1h-1zM13 12h1v1h-1zM2 13h1v1h-1zM8 13h1v1h-1zM11 13h1v1h-1zM13 13h1v1h-1zM2 14h12v1h-12z"
+          />
+          <path fill="#ff8a6a" d="M7 1h2v1h-2zM6 2h2v1h-2zM5 3h2v1h-2zM4 4h2v1h-2zM3 5h2v1h-2zM2 6h2v1h-2z" />
+          <path fill="#d9472b" d="M8 2h2v1h-2zM7 3h4v1h-4zM6 4h6v1h-6zM5 5h8v1h-8zM4 6h10v1h-10z" />
+          <path
+            fill="#f2e2b8"
+            d="M3 8h10v1h-10zM3 9h1v1h-1zM7 9h1v1h-1zM12 9h1v1h-1zM3 10h1v1h-1zM7 10h1v1h-1zM12 10h1v1h-1zM3 11h1v1h-1zM7 11h1v1h-1zM12 11h1v1h-1zM3 12h5v1h-5zM12 12h1v1h-1zM3 13h5v1h-5zM12 13h1v1h-1z"
+          />
+          <path fill="#ffffff" d="M5 10h1v1h-1z" />
+          <path fill="#8a4a22" d="M9 10h2v1h-2zM9 11h2v1h-2zM9 12h2v1h-2zM9 13h2v1h-2z" />
+        </symbol>
+        <symbol id="i-Menu" viewBox="0 0 16 16">
+          <path
+            fill="#0e0e10"
+            d="M2 1h12v1h-12zM1 2h1v1h-1zM14 2h1v1h-1zM1 3h1v1h-1zM14 3h1v1h-1zM2 4h12v1h-12zM2 6h12v1h-12zM1 7h1v1h-1zM14 7h1v1h-1zM1 8h1v1h-1zM14 8h1v1h-1zM2 9h12v1h-12zM2 11h12v1h-12zM1 12h1v1h-1zM14 12h1v1h-1zM1 13h1v1h-1zM14 13h1v1h-1zM2 14h12v1h-12z"
+          />
+          <path fill="#ffffff" d="M2 2h1v1h-1z" />
+          <path fill="#f0f0f4" d="M3 2h10v1h-10zM2 7h11v1h-11zM2 12h11v1h-11z" />
+          <path fill="#c4c7ce" d="M13 2h1v1h-1zM2 3h1v1h-1zM13 7h1v1h-1zM2 8h1v1h-1zM13 12h1v1h-1zM2 13h1v1h-1z" />
+          <path fill="#8a8f99" d="M3 3h11v1h-11zM3 8h11v1h-11zM3 13h11v1h-11z" />
+        </symbol>
+        <symbol id="i-ChartColumn" viewBox="0 0 16 16">
+          <path
+            fill="#0e0e10"
+            d="M1 1h3v1h-3zM1 2h1v1h-1zM3 2h1v1h-1zM1 3h1v1h-1zM3 3h1v1h-1zM6 3h4v1h-4zM1 4h1v1h-1zM3 4h1v1h-1zM6 4h1v1h-1zM9 4h1v1h-1zM1 5h1v1h-1zM3 5h1v1h-1zM6 5h1v1h-1zM9 5h1v1h-1zM1 6h1v1h-1zM3 6h1v1h-1zM6 6h1v1h-1zM9 6h4v1h-4zM1 7h1v1h-1zM3 7h1v1h-1zM6 7h1v1h-1zM9 7h1v1h-1zM12 7h1v1h-1zM1 8h1v1h-1zM3 8h4v1h-4zM9 8h1v1h-1zM12 8h1v1h-1zM1 9h1v1h-1zM3 9h1v1h-1zM6 9h1v1h-1zM9 9h1v1h-1zM12 9h1v1h-1zM1 10h1v1h-1zM3 10h1v1h-1zM6 10h1v1h-1zM9 10h1v1h-1zM12 10h1v1h-1zM1 11h1v1h-1zM3 11h1v1h-1zM6 11h1v1h-1zM9 11h1v1h-1zM12 11h1v1h-1zM1 12h1v1h-1zM3 12h12v1h-12zM1 13h1v1h-1zM14 13h1v1h-1zM1 14h14v1h-14z"
+          />
+          <path fill="#d6d9e0" d="M2 2h1v1h-1zM2 3h1v1h-1zM2 4h1v1h-1zM2 5h1v1h-1zM2 6h1v1h-1zM2 7h1v1h-1zM2 8h1v1h-1zM2 9h1v1h-1zM2 10h1v1h-1zM2 11h1v1h-1zM2 12h1v1h-1zM2 13h12v1h-12z" />
+          <path fill="#ffffff" d="M7 4h1v1h-1z" />
+          <path
+            fill="#4cc94c"
+            d="M8 4h1v1h-1zM8 5h1v1h-1zM8 6h1v1h-1zM8 7h1v1h-1zM11 7h1v1h-1zM8 8h1v1h-1zM11 8h1v1h-1zM5 9h1v1h-1zM8 9h1v1h-1zM11 9h1v1h-1zM5 10h1v1h-1zM8 10h1v1h-1zM11 10h1v1h-1zM4 11h1v1h-1zM7 11h1v1h-1zM10 11h1v1h-1z"
+          />
+          <path fill="#a8f0a0" d="M7 5h1v1h-1zM7 6h1v1h-1zM7 7h1v1h-1zM10 7h1v1h-1zM7 8h1v1h-1zM10 8h1v1h-1zM4 9h1v1h-1zM7 9h1v1h-1zM10 9h1v1h-1zM4 10h1v1h-1zM7 10h1v1h-1zM10 10h1v1h-1z" />
+          <path fill="#2a8a2a" d="M5 11h1v1h-1zM8 11h1v1h-1zM11 11h1v1h-1z" />
+        </symbol>
+        <symbol id="i-User" viewBox="0 0 16 16">
+          <path
+            fill="#0e0e10"
+            d="M5 1h6v1h-6zM4 2h1v1h-1zM11 2h1v1h-1zM3 3h1v1h-1zM12 3h1v1h-1zM3 4h1v1h-1zM12 4h1v1h-1zM3 5h1v1h-1zM12 5h1v1h-1zM4 6h1v1h-1zM11 6h1v1h-1zM5 7h6v1h-6zM4 8h8v1h-8zM2 9h2v1h-2zM12 9h2v1h-2zM1 10h1v1h-1zM14 10h1v1h-1zM1 11h1v1h-1zM14 11h1v1h-1zM1 12h1v1h-1zM14 12h1v1h-1zM1 13h1v1h-1zM14 13h1v1h-1zM1 14h14v1h-14z"
+          />
+          <path fill="#ffffff" d="M5 2h1v1h-1zM4 3h1v1h-1z" />
+          <path fill="#9ff0e0" d="M6 2h4v1h-4zM5 3h5v1h-5zM4 4h6v1h-6zM4 5h5v1h-5zM5 6h2v1h-2zM4 9h6v1h-6zM2 10h8v1h-8zM2 11h7v1h-7zM2 12h6v1h-6z" />
+          <path fill="#3cc8b0" d="M10 2h1v1h-1zM10 3h2v1h-2zM10 4h2v1h-2zM9 5h2v1h-2zM7 6h3v1h-3zM10 9h2v1h-2zM10 10h3v1h-3zM9 11h4v1h-4zM8 12h4v1h-4zM2 13h9v1h-9z" />
+          <path fill="#1f8070" d="M11 5h1v1h-1zM10 6h1v1h-1zM13 10h1v1h-1zM13 11h1v1h-1zM12 12h2v1h-2zM11 13h3v1h-3z" />
+        </symbol>
+        <symbol id="i-Plane" viewBox="0 0 16 16">
+          <path
+            fill="#0e0e10"
+            d="M7 0h2v1h-2zM6 1h1v1h-1zM9 1h1v1h-1zM6 2h1v1h-1zM9 2h1v1h-1zM6 3h1v1h-1zM9 3h1v1h-1zM5 4h2v1h-2zM9 4h2v1h-2zM3 5h2v1h-2zM11 5h2v1h-2zM1 6h2v1h-2zM13 6h2v1h-2zM0 7h1v1h-1zM15 7h1v1h-1zM0 8h1v1h-1zM15 8h1v1h-1zM1 9h6v1h-6zM9 9h6v1h-6zM6 10h1v1h-1zM9 10h1v1h-1zM6 11h1v1h-1zM9 11h1v1h-1zM5 12h2v1h-2zM9 12h2v1h-2zM4 13h1v1h-1zM11 13h1v1h-1zM4 14h8v1h-8z"
+          />
+          <path fill="#ffffff" d="M7 1h1v1h-1z" />
+          <path fill="#e8f0ff" d="M8 1h1v1h-1zM7 2h1v1h-1zM7 3h1v1h-1zM7 4h1v1h-1zM5 5h3v1h-3zM3 6h5v1h-5zM1 7h7v1h-7zM7 8h1v1h-1zM7 9h1v1h-1zM7 10h1v1h-1zM7 11h1v1h-1zM7 12h1v1h-1zM5 13h3v1h-3z" />
+          <path fill="#a8c0e0" d="M8 2h1v1h-1zM8 3h1v1h-1zM8 4h1v1h-1zM8 5h3v1h-3zM8 6h5v1h-5zM8 7h7v1h-7zM8 8h1v1h-1zM8 9h1v1h-1zM8 10h1v1h-1zM8 11h1v1h-1zM8 12h1v1h-1zM8 13h3v1h-3z" />
+          <path fill="#5d78a8" d="M1 8h6v1h-6zM9 8h6v1h-6z" />
+        </symbol>
+        <symbol id="i-Smartphone" viewBox="0 0 16 16">
+          <path
+            fill="#0e0e10"
+            d="M3 1h10v1h-10zM2 2h1v1h-1zM7 2h2v1h-2zM13 2h1v1h-1zM2 3h1v1h-1zM4 3h8v1h-8zM13 3h1v1h-1zM2 4h1v1h-1zM4 4h1v1h-1zM11 4h1v1h-1zM13 4h1v1h-1zM2 5h1v1h-1zM4 5h1v1h-1zM11 5h1v1h-1zM13 5h1v1h-1zM2 6h1v1h-1zM4 6h1v1h-1zM11 6h1v1h-1zM13 6h1v1h-1zM2 7h1v1h-1zM4 7h1v1h-1zM11 7h1v1h-1zM13 7h1v1h-1zM2 8h1v1h-1zM4 8h1v1h-1zM11 8h1v1h-1zM13 8h1v1h-1zM2 9h1v1h-1zM4 9h1v1h-1zM11 9h1v1h-1zM13 9h1v1h-1zM2 10h1v1h-1zM4 10h1v1h-1zM11 10h1v1h-1zM13 10h1v1h-1zM2 11h1v1h-1zM4 11h8v1h-8zM13 11h1v1h-1zM2 12h1v1h-1zM7 12h2v1h-2zM13 12h1v1h-1zM2 13h1v1h-1zM13 13h1v1h-1zM3 14h10v1h-10z"
+          />
+          <path fill="#ffd8cc" d="M3 2h4v1h-4zM9 2h3v1h-3zM3 3h1v1h-1zM3 4h1v1h-1zM3 5h1v1h-1zM3 6h1v1h-1zM3 7h1v1h-1zM3 8h1v1h-1zM3 9h1v1h-1zM3 10h1v1h-1zM3 11h1v1h-1zM3 12h1v1h-1z" />
+          <path
+            fill="#e8a090"
+            d="M12 2h1v1h-1zM12 3h1v1h-1zM12 4h1v1h-1zM12 5h1v1h-1zM12 6h1v1h-1zM12 7h1v1h-1zM12 8h1v1h-1zM12 9h1v1h-1zM12 10h1v1h-1zM12 11h1v1h-1zM4 12h3v1h-3zM9 12h3v1h-3zM3 13h1v1h-1z"
+          />
+          <path fill="#ffffff" d="M5 4h1v1h-1z" />
+          <path fill="#5ad1e8" d="M6 4h5v1h-5zM5 5h6v1h-6zM5 6h6v1h-6zM5 7h6v1h-6zM5 8h6v1h-6zM5 9h6v1h-6zM5 10h6v1h-6z" />
+          <path fill="#a86458" d="M12 12h1v1h-1zM4 13h9v1h-9z" />
+        </symbol>
+        <symbol id="i-Zap" viewBox="0 0 16 16">
+          <path
+            fill="#0e0e10"
+            d="M8 1h6v1h-6zM7 2h1v1h-1zM12 2h1v1h-1zM6 3h1v1h-1zM11 3h1v1h-1zM5 4h1v1h-1zM10 4h1v1h-1zM4 5h1v1h-1zM9 5h1v1h-1zM3 6h1v1h-1zM9 6h5v1h-5zM2 7h1v1h-1zM13 7h1v1h-1zM2 8h6v1h-6zM12 8h1v1h-1zM7 9h1v1h-1zM11 9h1v1h-1zM6 10h1v1h-1zM10 10h1v1h-1zM5 11h1v1h-1zM9 11h1v1h-1zM4 12h1v1h-1zM8 12h1v1h-1zM3 13h1v1h-1zM6 13h1v1h-1zM2 14h3v1h-3z"
+          />
+          <path fill="#ffffff" d="M8 2h1v1h-1zM7 3h1v1h-1zM6 4h1v1h-1zM5 5h1v1h-1zM4 6h1v1h-1z" />
+          <path fill="#fff59d" d="M9 2h2v1h-2zM8 3h2v1h-2zM7 4h2v1h-2zM6 5h2v1h-2zM5 6h2v1h-2zM3 7h2v1h-2z" />
+          <path fill="#ffd21f" d="M11 2h1v1h-1zM10 3h1v1h-1zM9 4h1v1h-1zM8 5h1v1h-1zM7 6h2v1h-2zM5 7h8v1h-8zM8 8h4v1h-4zM8 9h3v1h-3zM7 10h3v1h-3zM6 11h2v1h-2zM5 12h1v1h-1z" />
+          <path fill="#e08a00" d="M8 11h1v1h-1zM6 12h2v1h-2zM4 13h2v1h-2z" />
+        </symbol>
+        <symbol id="i-Utensils" viewBox="0 0 16 16">
+          <path
+            fill="#0e0e10"
+            d="M2 1h1v1h-1zM4 1h1v1h-1zM6 1h1v1h-1zM12 1h2v1h-2zM1 2h1v1h-1zM3 2h1v1h-1zM5 2h1v1h-1zM7 2h1v1h-1zM11 2h1v1h-1zM14 2h1v1h-1zM1 3h1v1h-1zM3 3h1v1h-1zM5 3h1v1h-1zM7 3h1v1h-1zM10 3h1v1h-1zM14 3h1v1h-1zM1 4h1v1h-1zM3 4h1v1h-1zM5 4h1v1h-1zM7 4h1v1h-1zM10 4h1v1h-1zM14 4h1v1h-1zM1 5h1v1h-1zM7 5h1v1h-1zM10 5h1v1h-1zM14 5h1v1h-1zM2 6h1v1h-1zM6 6h1v1h-1zM10 6h1v1h-1zM14 6h1v1h-1zM3 7h1v1h-1zM5 7h1v1h-1zM10 7h1v1h-1zM14 7h1v1h-1zM3 8h1v1h-1zM5 8h1v1h-1zM10 8h5v1h-5zM3 9h1v1h-1zM5 9h1v1h-1zM11 9h1v1h-1zM13 9h1v1h-1zM3 10h1v1h-1zM5 10h1v1h-1zM11 10h1v1h-1zM13 10h1v1h-1zM3 11h1v1h-1zM5 11h1v1h-1zM11 11h1v1h-1zM13 11h1v1h-1zM3 12h1v1h-1zM5 12h1v1h-1zM11 12h1v1h-1zM13 12h1v1h-1zM3 13h1v1h-1zM5 13h1v1h-1zM11 13h1v1h-1zM13 13h1v1h-1zM4 14h1v1h-1zM12 14h1v1h-1z"
+          />
+          <path
+            fill="#e8ecf2"
+            d="M2 2h1v1h-1zM4 2h1v1h-1zM6 2h1v1h-1zM12 2h1v1h-1zM2 3h1v1h-1zM4 3h1v1h-1zM6 3h1v1h-1zM11 3h2v1h-2zM2 4h1v1h-1zM4 4h1v1h-1zM6 4h1v1h-1zM11 4h2v1h-2zM2 5h1v1h-1zM11 5h2v1h-2zM3 6h1v1h-1zM11 6h2v1h-2zM11 7h2v1h-2z"
+          />
+          <path
+            fill="#a8b0bc"
+            d="M13 2h1v1h-1zM13 3h1v1h-1zM13 4h1v1h-1zM3 5h3v1h-3zM13 5h1v1h-1zM4 6h1v1h-1zM13 6h1v1h-1zM4 7h1v1h-1zM13 7h1v1h-1zM4 8h1v1h-1zM4 9h1v1h-1zM12 9h1v1h-1zM4 10h1v1h-1zM12 10h1v1h-1zM4 11h1v1h-1zM12 11h1v1h-1zM4 12h1v1h-1zM12 12h1v1h-1z"
+          />
+          <path fill="#6a7280" d="M6 5h1v1h-1zM5 6h1v1h-1zM4 13h1v1h-1zM12 13h1v1h-1z" />
+        </symbol>
+        <symbol id="i-ShoppingCart" viewBox="0 0 16 16">
+          <path
+            fill="#0e0e10"
+            d="M0 1h3v1h-3zM0 2h1v1h-1zM3 2h1v1h-1zM1 3h15v1h-15zM3 4h1v1h-1zM6 4h1v1h-1zM9 4h1v1h-1zM12 4h1v1h-1zM15 4h1v1h-1zM3 5h1v1h-1zM6 5h1v1h-1zM9 5h1v1h-1zM12 5h1v1h-1zM15 5h1v1h-1zM4 6h1v1h-1zM6 6h1v1h-1zM9 6h1v1h-1zM12 6h1v1h-1zM14 6h1v1h-1zM4 7h1v1h-1zM6 7h1v1h-1zM9 7h1v1h-1zM12 7h1v1h-1zM14 7h1v1h-1zM5 8h9v1h-9zM5 9h1v1h-1zM7 9h9v1h-9zM5 10h1v1h-1zM15 10h1v1h-1zM5 11h11v1h-11zM6 12h1v1h-1zM8 12h1v1h-1zM11 12h1v1h-1zM13 12h1v1h-1zM6 13h3v1h-3zM11 13h3v1h-3z"
+          />
+          <path fill="#ffffff" d="M1 2h1v1h-1z" />
+          <path fill="#ff9a8a" d="M2 2h1v1h-1zM4 4h1v1h-1zM4 5h1v1h-1zM5 6h1v1h-1zM5 7h1v1h-1zM7 12h1v1h-1zM12 12h1v1h-1z" />
+          <path
+            fill="#e04a3a"
+            d="M5 4h1v1h-1zM7 4h2v1h-2zM10 4h2v1h-2zM13 4h1v1h-1zM5 5h1v1h-1zM7 5h2v1h-2zM10 5h2v1h-2zM13 5h1v1h-1zM7 6h2v1h-2zM10 6h2v1h-2zM7 7h2v1h-2zM10 7h2v1h-2zM6 9h1v1h-1zM6 10h8v1h-8z"
+          />
+          <path fill="#a02a24" d="M14 4h1v1h-1zM14 5h1v1h-1zM13 6h1v1h-1zM13 7h1v1h-1zM14 10h1v1h-1z" />
+        </symbol>
+        <symbol id="i-Bus" viewBox="0 0 16 16">
+          <path
+            fill="#0e0e10"
+            d="M2 1h12v1h-12zM1 2h1v1h-1zM14 2h1v1h-1zM1 3h1v1h-1zM3 3h10v1h-10zM14 3h1v1h-1zM1 4h1v1h-1zM3 4h1v1h-1zM12 4h1v1h-1zM14 4h1v1h-1zM1 5h1v1h-1zM3 5h1v1h-1zM12 5h1v1h-1zM14 5h1v1h-1zM1 6h1v1h-1zM3 6h1v1h-1zM12 6h1v1h-1zM14 6h1v1h-1zM1 7h1v1h-1zM3 7h10v1h-10zM14 7h1v1h-1zM1 8h1v1h-1zM14 8h1v1h-1zM1 9h1v1h-1zM14 9h1v1h-1zM1 10h1v1h-1zM14 10h1v1h-1zM1 11h1v1h-1zM14 11h1v1h-1zM1 12h14v1h-14zM2 13h1v1h-1zM5 13h1v1h-1zM10 13h1v1h-1zM13 13h1v1h-1zM2 14h4v1h-4zM10 14h4v1h-4z"
+          />
+          <path fill="#ff9a8a" d="M2 2h11v1h-11zM2 3h1v1h-1zM2 4h1v1h-1zM2 5h1v1h-1zM2 6h1v1h-1zM2 7h1v1h-1zM2 8h1v1h-1zM2 9h1v1h-1z" />
+          <path fill="#e83b3b" d="M13 2h1v1h-1zM13 3h1v1h-1zM13 4h1v1h-1zM13 5h1v1h-1zM13 6h1v1h-1zM13 7h1v1h-1zM3 8h11v1h-11zM5 9h1v1h-1zM10 9h1v1h-1zM13 9h1v1h-1zM2 10h11v1h-11z" />
+          <path fill="#ffffff" d="M4 4h1v1h-1zM3 9h2v1h-2zM11 9h2v1h-2z" />
+          <path fill="#9fe0ff" d="M5 4h7v1h-7zM4 5h8v1h-8zM4 6h8v1h-8z" />
+          <path fill="#a01c2c" d="M6 9h4v1h-4zM13 10h1v1h-1zM2 11h12v1h-12zM3 13h2v1h-2zM11 13h2v1h-2z" />
+        </symbol>
+        <symbol id="i-Check" viewBox="0 0 16 16">
+          <path
+            fill="#0e0e10"
+            d="M12 3h3v1h-3zM11 4h1v1h-1zM15 4h1v1h-1zM10 5h1v1h-1zM14 5h1v1h-1zM9 6h1v1h-1zM13 6h1v1h-1zM2 7h3v1h-3zM8 7h1v1h-1zM12 7h1v1h-1zM1 8h1v1h-1zM5 8h1v1h-1zM7 8h1v1h-1zM11 8h1v1h-1zM2 9h1v1h-1zM6 9h1v1h-1zM10 9h1v1h-1zM3 10h1v1h-1zM9 10h1v1h-1zM4 11h1v1h-1zM8 11h1v1h-1zM5 12h3v1h-3z"
+          />
+          <path fill="#ffffff" d="M12 4h1v1h-1zM2 8h1v1h-1z" />
+          <path fill="#d4f59a" d="M13 4h1v1h-1zM11 5h1v1h-1zM10 6h1v1h-1zM9 7h1v1h-1zM3 8h1v1h-1zM8 8h1v1h-1zM7 9h1v1h-1zM6 10h1v1h-1z" />
+          <path fill="#8fd14f" d="M14 4h1v1h-1zM12 5h1v1h-1zM11 6h1v1h-1zM10 7h1v1h-1zM4 8h1v1h-1zM9 8h1v1h-1zM3 9h3v1h-3zM8 9h1v1h-1zM4 10h2v1h-2zM7 10h1v1h-1zM5 11h1v1h-1z" />
+          <path fill="#4c9a2a" d="M13 5h1v1h-1zM12 6h1v1h-1zM11 7h1v1h-1zM10 8h1v1h-1zM9 9h1v1h-1zM8 10h1v1h-1zM6 11h2v1h-2z" />
+        </symbol>
+        <symbol id="i-TriangleAlert" viewBox="0 0 16 16">
+          <path
+            fill="#0e0e10"
+            d="M7 1h2v1h-2zM6 2h1v1h-1zM9 2h1v1h-1zM6 3h1v1h-1zM9 3h1v1h-1zM5 4h1v1h-1zM10 4h1v1h-1zM5 5h1v1h-1zM7 5h2v1h-2zM10 5h1v1h-1zM4 6h1v1h-1zM7 6h2v1h-2zM11 6h1v1h-1zM4 7h1v1h-1zM7 7h2v1h-2zM11 7h1v1h-1zM3 8h1v1h-1zM7 8h2v1h-2zM12 8h1v1h-1zM3 9h1v1h-1zM12 9h1v1h-1zM2 10h1v1h-1zM7 10h2v1h-2zM13 10h1v1h-1zM2 11h1v1h-1zM7 11h2v1h-2zM13 11h1v1h-1zM1 12h1v1h-1zM14 12h1v1h-1zM1 13h1v1h-1zM14 13h1v1h-1zM2 14h12v1h-12z"
+          />
+          <path fill="#fff3a8" d="M7 2h1v1h-1zM7 3h1v1h-1zM6 4h1v1h-1zM6 5h1v1h-1zM5 6h1v1h-1zM5 7h1v1h-1zM4 8h1v1h-1zM4 9h1v1h-1zM3 10h1v1h-1zM3 11h1v1h-1zM2 12h1v1h-1z" />
+          <path
+            fill="#f5c542"
+            d="M8 2h1v1h-1zM7 4h3v1h-3zM6 6h1v1h-1zM9 6h2v1h-2zM6 7h1v1h-1zM9 7h1v1h-1zM5 8h2v1h-2zM9 8h3v1h-3zM5 9h6v1h-6zM4 10h3v1h-3zM9 10h4v1h-4zM4 11h3v1h-3zM9 11h3v1h-3zM3 12h11v1h-11zM2 13h1v1h-1z"
+          />
+          <path fill="#c98a1b" d="M8 3h1v1h-1zM9 5h1v1h-1zM10 7h1v1h-1zM11 9h1v1h-1zM12 11h1v1h-1zM3 13h11v1h-11z" />
+        </symbol>
+        <symbol id="i-Plus" viewBox="0 0 16 16">
+          <path
+            fill="#0e0e10"
+            d="M6 1h4v1h-4zM5 2h1v1h-1zM10 2h1v1h-1zM5 3h1v1h-1zM10 3h1v1h-1zM5 4h1v1h-1zM10 4h1v1h-1zM2 5h4v1h-4zM10 5h4v1h-4zM1 6h1v1h-1zM14 6h1v1h-1zM1 7h1v1h-1zM14 7h1v1h-1zM1 8h1v1h-1zM14 8h1v1h-1zM1 9h1v1h-1zM14 9h1v1h-1zM2 10h4v1h-4zM10 10h4v1h-4zM5 11h1v1h-1zM10 11h1v1h-1zM5 12h1v1h-1zM10 12h1v1h-1zM5 13h1v1h-1zM10 13h1v1h-1zM6 14h4v1h-4z"
+          />
+          <path fill="#ffffff" d="M6 2h1v1h-1zM2 6h1v1h-1z" />
+          <path fill="#d4f59a" d="M7 2h2v1h-2zM6 3h1v1h-1zM6 4h1v1h-1zM6 5h1v1h-1zM3 6h3v1h-3zM10 6h3v1h-3zM2 7h1v1h-1zM2 8h1v1h-1zM6 10h1v1h-1zM6 11h1v1h-1zM6 12h1v1h-1z" />
+          <path
+            fill="#8fd14f"
+            d="M9 2h1v1h-1zM7 3h2v1h-2zM7 4h2v1h-2zM7 5h2v1h-2zM6 6h4v1h-4zM13 6h1v1h-1zM3 7h10v1h-10zM3 8h10v1h-10zM2 9h1v1h-1zM6 9h4v1h-4zM7 10h2v1h-2zM7 11h2v1h-2zM7 12h2v1h-2zM6 13h1v1h-1z"
+          />
+          <path fill="#4c9a2a" d="M9 3h1v1h-1zM9 4h1v1h-1zM9 5h1v1h-1zM13 7h1v1h-1zM13 8h1v1h-1zM3 9h3v1h-3zM10 9h4v1h-4zM9 10h1v1h-1zM9 11h1v1h-1zM9 12h1v1h-1zM7 13h3v1h-3z" />
+        </symbol>
+        <symbol id="i-Search" viewBox="0 0 16 16">
+          <path
+            fill="#0e0e10"
+            d="M4 0h4v1h-4zM2 1h2v1h-2zM8 1h2v1h-2zM1 2h1v1h-1zM10 2h1v1h-1zM1 3h1v1h-1zM10 3h1v1h-1zM0 4h1v1h-1zM11 4h1v1h-1zM0 5h1v1h-1zM11 5h1v1h-1zM0 6h1v1h-1zM11 6h1v1h-1zM0 7h1v1h-1zM11 7h1v1h-1zM1 8h1v1h-1zM10 8h1v1h-1zM1 9h1v1h-1zM10 9h2v1h-2zM2 10h2v1h-2zM8 10h1v1h-1zM12 10h1v1h-1zM4 11h4v1h-4zM9 11h1v1h-1zM13 11h1v1h-1zM10 12h1v1h-1zM14 12h1v1h-1zM11 13h1v1h-1zM14 13h1v1h-1zM12 14h2v1h-2z"
+          />
+          <path fill="#d6d9e0" d="M4 1h4v1h-4zM2 2h6v1h-6zM2 3h2v1h-2zM1 4h2v1h-2zM1 5h2v1h-2zM1 6h1v1h-1zM9 10h1v1h-1zM10 11h1v1h-1zM11 12h1v1h-1z" />
+          <path
+            fill="#9aa1ad"
+            d="M8 2h2v1h-2zM8 3h2v1h-2zM9 4h2v1h-2zM9 5h2v1h-2zM2 6h1v1h-1zM9 6h1v1h-1zM1 7h2v1h-2zM2 8h2v1h-2zM2 9h3v1h-3zM10 10h1v1h-1zM11 11h1v1h-1zM12 12h1v1h-1zM12 13h1v1h-1z"
+          />
+          <path fill="#9fd8ff" d="M4 3h1v1h-1zM6 3h2v1h-2zM3 4h1v1h-1zM5 4h4v1h-4zM3 5h6v1h-6zM3 6h6v1h-6zM3 7h6v1h-6zM4 8h4v1h-4z" />
+          <path fill="#ffffff" d="M5 3h1v1h-1zM4 4h1v1h-1z" />
+          <path fill="#5d6370" d="M10 6h1v1h-1zM9 7h2v1h-2zM8 8h2v1h-2zM5 9h5v1h-5zM4 10h4v1h-4zM11 10h1v1h-1zM12 11h1v1h-1zM13 12h1v1h-1zM13 13h1v1h-1z" />
+        </symbol>
+      </defs>
+    </svg>
+
+    <header class="intro">
+      <h1>Stats redesign</h1>
+      <p>
+        Same pixel style and tokens as the app. The page is now a story in four steps: how did I do (net yield), where did it go (category or day), which vault is hurting, and what were the biggest
+        hits. Controls above the phone switch state. All numbers are sample data.
+      </p>
+    </header>
+
+    <div class="grid">
+      <section class="col">
+        <h2>Before</h2>
+        <iframe class="before" src="stats.html" title="Current stats screen"></iframe>
+      </section>
+
+      <section class="col">
+        <h2>After</h2>
+        <div class="states" role="group" aria-label="Mock state">
+          <button class="chip" data-state="month" aria-pressed="true">Month</button>
+          <button class="chip" data-state="all" aria-pressed="false">All time</button>
+          <button class="chip" data-state="empty" aria-pressed="false">Empty</button>
+        </div>
+        <div id="app"></div>
+        <p class="foot">The month arrows only change the label here, the numbers stay the same. The vault dropdown, All time, the category/day switch and bar taps are live.</p>
+      </section>
+
+      <section class="col">
+        <h2>What changed</h2>
+        <ul>
+          <li>
+            <b>Less chrome above the data.</b> The "Analytics" title and subtitle are gone (the tab already says Stats). Period, All time and export share one row. First number now sits near the top
+            instead of below 190px of filters.
+          </li>
+          <li><b>Net yield is the hero.</b> It was the third and smallest number. Now it is the biggest, with "kept 14%" and a spent-vs-kept bar, so the verdict reads in one glance.</li>
+          <li><b>Income and expenses sit under the hero</b> as a pair, instead of two separate cards with background glyphs.</li>
+          <li><b>Sparkline has context:</b> peak label, start and end dates, end marker, zero baseline.</li>
+          <li><b>Allocation and daily chart merged</b> into one "Spending" card with a Category / Day switch. One fewer card and one fewer vault filter row.</li>
+          <li>
+            <b>One vault dropdown for the whole page.</b> Pick one or several source vaults, same as today, in a single checklist that replaces the chip rows. The second chip row inside the daily
+            chart is removed. The daily chart is stacked by the vaults you picked on top. Tap a bar to read the day.
+          </li>
+          <li><b>Chart colors never cycle.</b> Four fixed hues plus gray for Other, same palette as the existing daily chart, so a category keeps its color everywhere.</li>
+          <li><b>Vault rows use the segmented budget bar</b> from the Home status card. Over-budget turns red and shows the overage.</li>
+          <li><b>Top drains ranked</b> with a rank number, vault and date, and a bar relative to the biggest.</li>
+        </ul>
+
+        <h3>Decide before I build</h3>
+        <ul>
+          <li><b>Two new derived tiles</b> (Daily average, Biggest day). Computed from existing transactions, no new queries. Drop them if you want a strict re-layout.</li>
+          <li><b>Positive net is green</b> (matches the Home hero). The app screen uses peach today.</li>
+          <li><b>All time</b> hides the tiles and shows the same "pick a month" note for the day chart and drains, as the app does today.</li>
+          <li><b>Not a redesign of the wizard sheet.</b> The FAB stays as is.</li>
+        </ul>
+      </section>
+    </div>
+
+    <script>
+      const px = (n, s = 16) => `<svg class="px" width="${s}" height="${s}" aria-hidden="true"><use href="#i-${n}"/></svg>`;
+      const fmt = (n) => '⛁ ' + Math.abs(Math.round(n)).toLocaleString('en-US');
+      const sgn = (n) => (n < 0 ? '-' : '+') + fmt(n);
+      const sum = (a) => a.reduce((x, y) => x + y, 0);
+
+      // Chart hues are data colors from components/stats/chartPalette.ts. Other is the gray overflow hue.
+      const CAT_COLOR = { Groceries: '#c0f36e', Dining: '#6c9bf2', Bills: '#ff9e6b', Transport: '#d0bcff', Other: '#8d937f' };
+      const CATS = Object.keys(CAT_COLOR);
+      const VAULT_COLOR = ['#c0f36e', '#6c9bf2', '#ff9e6b'];
+
+      // ---- sample data (November 2026) ----
+      const rng = (seed) => () => {
+        seed = (seed + 0x6d2b79f5) | 0;
+        let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
+        t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+        return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+      };
+      const DAYS = 30;
+      const spread = (total, p, lo, span, r) => {
+        const raw = Array.from({ length: DAYS }, () => (r() < p ? lo + r() * span : 0));
+        const k = total / sum(raw);
+        const out = raw.map((v) => Math.round(v * k));
+        out[out.indexOf(Math.max(...out))] += total - sum(out);
+        return out;
+      };
+      const r = rng(7);
+      const zeros = () => Array(DAYS).fill(0);
+      const travelOut = zeros();
+      travelOut[8] = 400;
+      travelOut[20] = 85;
+      const inc = (map) => {
+        const a = zeros();
+        Object.entries(map).forEach(([d, v]) => (a[d] = v));
+        return a;
+      };
+
+      const MONTH = [
+        {
+          name: 'Main Wallet',
+          income: 4461,
+          expense: 3520,
+          budget: 3400,
+          inDaily: inc({ 0: 3600, 4: 861 }),
+          outDaily: spread(3520, 0.8, 40, 160, r),
+          alloc: { Groceries: 1000, Dining: 500, Bills: 780, Transport: 420, Other: 820 },
+        },
+        { name: 'Cash', income: 900, expense: 612, budget: 800, inDaily: inc({ 11: 900 }), outDaily: spread(612, 0.35, 20, 70, r), alloc: { Groceries: 180, Dining: 150, Transport: 100, Other: 182 } },
+        { name: 'Travel Fund', income: 0, expense: 485, budget: 400, inDaily: zeros(), outDaily: travelOut, alloc: { Dining: 240, Transport: 100, Other: 145 } },
+      ];
+      const DRAINS = [
+        { t: 'Flight to Chattogram', v: 'Travel Fund', d: 'Nov 9', a: 400, ic: 'Plane', bg: '#cfe1ff' },
+        { t: 'Internet and utilities', v: 'Main Wallet', d: 'Nov 5', a: 310, ic: 'Zap', bg: '#ffdcb8' },
+        { t: 'Weekly groceries', v: 'Main Wallet', d: 'Nov 14', a: 245, ic: 'ShoppingCart', bg: '#d8f5a2' },
+        { t: 'Team dinner', v: 'Cash', d: 'Nov 22', a: 190, ic: 'Utensils', bg: '#cfe1ff' },
+        { t: 'Phone repair', v: 'Main Wallet', d: 'Nov 18', a: 175, ic: 'Smartphone', bg: '#e6dcff' },
+        { t: 'Bus pass', v: 'Cash', d: 'Nov 2', a: 120, ic: 'Bus', bg: '#e6dcff' },
+        { t: 'Hotel booking', v: 'Travel Fund', d: 'Nov 21', a: 85, ic: 'Plane', bg: '#cfe1ff' },
+      ];
+
+      // All time: per-vault totals, monthly nets (Dec 2025 to Nov 2026) and category splits.
+      const NET12 = [620, 480, -310, 760, 540, 410, 690, -180, 520, 830, 1146, 744];
+      const share = (k) => NET12.map((n) => Math.round(n * k));
+      const cashNet = share(1750 / 6250),
+        travelNet = share(-300 / 6250);
+      const mainNet = NET12.map((n, i) => n - cashNet[i] - travelNet[i]);
+      const ALL = [
+        { name: 'Main Wallet', income: 38100, expense: 33300, net: mainNet, alloc: { Groceries: 8600, Dining: 5200, Bills: 7100, Transport: 3900, Other: 8500 } },
+        { name: 'Cash', income: 8130, expense: 6380, net: cashNet, alloc: { Groceries: 2300, Dining: 1600, Transport: 1000, Other: 1480 } },
+        { name: 'Travel Fund', income: 2000, expense: 2300, net: travelNet, alloc: { Dining: 1500, Transport: 700, Other: 100 } },
+      ];
+
+      // ---- state ----
+      const S = { all: false, empty: false, off: 0, vaults: new Set(), view: 'cat', day: null, menu: false };
+      const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+
+      function derive() {
+        const src = S.all ? ALL : MONTH;
+        const sel = src.filter((v) => !S.vaults.size || S.vaults.has(v.name));
+        const income = S.empty ? 0 : sum(sel.map((v) => v.income));
+        const expense = S.empty ? 0 : sum(sel.map((v) => v.expense));
+        const monthly = S.all ? sel.map((v) => v.net) : sel.map((v) => v.inDaily.map((x, i) => x - v.outDaily[i]));
+        const len = S.all ? 12 : DAYS;
+        let run = 0;
+        const line = S.empty ? [] : Array.from({ length: len }, (_, i) => (run += sum(monthly.map((m) => m[i]))));
+        const catTotals = CATS.map((c) => ({ name: c, amount: S.empty ? 0 : sum(sel.map((v) => v.alloc[c] || 0)) }))
+          .filter((c) => c.amount > 0)
+          .sort((a, b) => (a.name === 'Other') - (b.name === 'Other') || b.amount - a.amount);
+        const dayTotals = S.all ? [] : Array.from({ length: DAYS }, (_, i) => (S.empty ? 0 : sum(sel.map((v) => v.outDaily[i]))));
+        const drains = S.all || S.empty ? [] : DRAINS.filter((d) => sel.some((v) => v.name === d.v)).slice(0, 5);
+        return { src, sel, income, expense, net: income - expense, line, catTotals, dayTotals, drains };
+      }
+
+      // ---- pieces ----
+      function filters() {
+        const now = S.off === 0;
+        const m = new Date(2026, 10 - S.off, 1);
+        const label = S.all ? 'All time' : `${MONTHS[m.getMonth()]} ${m.getFullYear()}`;
+        const sub = S.all ? 'Every month so far' : now ? 'Current month' : '<button data-act="current">Back to current</button>';
+        const swatch = (name) => `<span class="sw" style="background:${VAULT_COLOR[MONTH.findIndex((m) => m.name === name)]}"></span>`;
+        const picked = [...S.vaults];
+        const summary = picked.length === 0 ? 'All vaults' : picked.length === 1 ? `${swatch(picked[0])}${picked[0]}` : `${picked.map(swatch).join('')}${picked.length} vaults`;
+        const items = [{ name: 'All vaults' }, ...MONTH]
+          .map((v, i) => {
+            const on = i === 0 ? !S.vaults.size : S.vaults.has(v.name);
+            return `<button class="vitem" role="checkbox" aria-checked="${on}" data-act="vault" data-v="${i === 0 ? '' : v.name}">${i === 0 ? '' : swatch(v.name)}<span class="name">${v.name}</span><span class="box">${on ? px('Check', 14) : ''}</span></button>`;
+          })
+          .join('');
+        const vmenu = `<div class="vmenu">
+            <button class="vtrigger" data-act="menu" aria-haspopup="true" aria-expanded="${S.menu}"><span class="k">Source vaults</span><span class="v">${summary}</span><span class="caret">${px('ChevronRight', 16)}</span></button>
+            ${S.menu ? `<div class="vpanel" role="group" aria-label="Source vaults">${items}<button class="vdone" data-act="menu">Done</button></div>` : ''}
+          </div>`;
+        return `<div class="period">
+            <div class="stepper"><button class="arrow" data-act="prev" aria-label="Previous month" ${S.all ? 'disabled' : ''}>${px('ChevronLeft', 18)}</button>
+              <div class="mid"><span class="m">${label}</span><span class="sub">${sub}</span></div>
+              <button class="arrow" data-act="next" aria-label="Next month" ${S.all || now ? 'disabled' : ''}>${px('ChevronRight', 18)}</button></div>
+            <button class="allbtn" data-act="all" aria-pressed="${S.all}" aria-label="All time">${px('Calendar', 18)}ALL</button>
+            <button class="export" data-act="noop" aria-label="Export CSV" ${S.all || S.empty ? 'disabled' : ''}>⤓</button>
+          </div>
+          ${vmenu}`;
+      }
+
+      function spark(line) {
+        const max = Math.max(...line, 0),
+          min = Math.min(...line, 0),
+          span = max - min || 1;
+        const X = (i) => (i / (line.length - 1)) * 300,
+          Y = (v) => 8 + (1 - (v - min) / span) * 60;
+        const pts = line.map((v, i) => `${X(i).toFixed(1)},${Y(v).toFixed(1)}`).join(' ');
+        const peak = Math.max(...line);
+        return `<div class="spark"><svg viewBox="0 0 300 76" preserveAspectRatio="none" aria-hidden="true">
+            <polygon points="${pts} 300,${Y(0)} 0,${Y(0)}" fill="rgba(165,214,85,0.14)"/>
+            <line x1="0" x2="300" y1="${Y(0)}" y2="${Y(0)}" stroke="#434938" stroke-width="2" stroke-dasharray="6 4" vector-effect="non-scaling-stroke"/>
+            <polyline points="${pts}" fill="none" stroke="#000" stroke-width="7" stroke-linejoin="miter" transform="translate(0 3)" vector-effect="non-scaling-stroke"/>
+            <polyline points="${pts}" fill="none" stroke="#a5d655" stroke-width="4" stroke-linejoin="miter" vector-effect="non-scaling-stroke"/></svg>
+            <span class="peak" style="${line.indexOf(peak) > line.length / 2 ? 'left:0' : 'right:0'}">PEAK ${fmt(peak)}</span>
+            <span class="dot" style="left:100%;top:${((Y(line.at(-1)) / 76) * 100).toFixed(1)}%"></span></div>
+          <div class="axis"><span>${S.all ? 'Dec 2025' : 'Nov 1'}</span><span>${S.all ? 'Nov 2026' : 'Nov 30'}</span></div>`;
+      }
+
+      function hero(d) {
+        const pct = d.income ? Math.round((Math.abs(d.net) / d.income) * 100) : 0;
+        const spentPct = d.income ? Math.min(100, Math.round((d.expense / d.income) * 100)) : 0;
+        const over = d.net < 0;
+        const badge = d.income ? `<span class="badge ${over ? 'neg' : ''}">${over ? 'Overspent' : 'Kept'} ${pct}%</span>` : '';
+        const bar = d.income
+          ? `<div class="flow" role="img" aria-label="Spent ${spentPct}% of income"><i style="flex:${spentPct};background:var(--err)"></i>${spentPct < 100 ? `<i style="flex:${100 - spentPct};background:var(--pri)"></i>` : ''}</div>`
+          : '';
+        return `<section class="card" aria-label="Net yield">
+          <div class="row between"><span class="lbl row">${px('Gem', 16)} Net yield</span>${badge}</div>
+          <div class="hero ${over ? 'neg' : 'pos'}">${d.income || d.expense ? sgn(d.net) : fmt(0)}</div>
+          ${bar}
+          <div class="split"><div class="in"><span class="lbl row">${px('ArrowUpRight', 14)} In</span><b class="num">${fmt(d.income)}</b></div>
+            <div class="out"><span class="lbl row">${px('ArrowDownRight', 14)} Out</span><b class="num">${fmt(d.expense)}</b></div></div>
+          ${d.line.length ? spark(d.line) : ''}
+        </section>`;
+      }
+
+      function tiles(d) {
+        if (S.all || S.empty) return '';
+        const max = Math.max(...d.dayTotals),
+          day = d.dayTotals.indexOf(max) + 1;
+        return `<div class="tiles"><div class="tile"><span class="lbl">Daily average</span><b class="neg">${fmt(d.expense / DAYS)}</b><small>Spent per day</small></div>
+          <div class="tile"><span class="lbl">Biggest day</span><b class="neg">${fmt(max)}</b><small>Nov ${day}</small></div></div>`;
+      }
+
+      function category(d) {
+        if (!d.catTotals.length) return '<p class="empty">No expense data for this period.</p>';
+        const total = sum(d.catTotals.map((c) => c.amount));
+        return `<div class="stack" role="img" aria-label="Spending split by category">${d.catTotals.map((c) => `<i style="flex:${c.amount};background:${CAT_COLOR[c.name]}"></i>`).join('')}</div>
+          <div class="list">${d.catTotals.map((c) => `<div class="cat"><span class="sw" style="background:${CAT_COLOR[c.name]}"></span><span class="n">${c.name}</span><span class="num">${fmt(c.amount)}</span><span class="pct">${Math.round((c.amount / total) * 100)}%</span></div>`).join('')}</div>`;
+      }
+
+      function byDay(d) {
+        if (S.all) return '<p class="empty">Not available for all time yet. Pick a month.</p>';
+        if (!d.expense) return '<p class="empty">No expense data for this period.</p>';
+        const max = Math.max(...d.dayTotals);
+        const sel = S.day ?? d.dayTotals.indexOf(max);
+        const top = Math.ceil(max / 100) * 100;
+        const bars = d.dayTotals
+          .map(
+            (t, i) =>
+              `<button class="bar" data-act="day" data-v="${i}" aria-pressed="${i === sel}" aria-label="Nov ${i + 1}, ${fmt(t)}">${d.sel.map((v) => `<i style="height:${(v.outDaily[i] / top) * 100}%;background:${VAULT_COLOR[MONTH.indexOf(v)]}"></i>`).join('')}</button>`,
+          )
+          .join('');
+        const rows = d.sel
+          .filter((v) => v.outDaily[sel])
+          .map((v) => `<div class="row between"><span class="row"><i style="background:${VAULT_COLOR[MONTH.indexOf(v)]}"></i>${v.name}</span><span class="num">${fmt(v.outDaily[sel])}</span></div>`)
+          .join('');
+        return `<div class="readout" aria-live="polite"><div class="row between"><span class="lbl">Nov ${sel + 1}</span><b class="num neg">${fmt(d.dayTotals[sel])}</b></div>${rows || '<span class="dim">Nothing spent.</span>'}</div>
+          <div class="plot"><div class="yax"><span>${top}</span><span>${top / 2}</span><span>0</span></div><div class="bars">${bars}</div></div>
+          <div class="xax"><span>1</span><span>8</span><span>15</span><span>22</span><span>30</span></div>
+          <div class="legend">${d.sel.map((v) => `<span><i style="background:${VAULT_COLOR[MONTH.indexOf(v)]}"></i>${v.name}</span>`).join('')}</div>`;
+      }
+
+      function spending(d) {
+        return `<section class="card" aria-label="Spending">
+          <div class="title">${px('ChartColumn', 20)} Spending</div>
+          <div class="tabs2" role="group" aria-label="Spending view"><button data-act="view" data-v="cat" aria-pressed="${S.view === 'cat'}">By category</button><button data-act="view" data-v="day" aria-pressed="${S.view === 'day'}">By day</button></div>
+          ${S.view === 'cat' ? category(d) : byDay(d)}
+        </section>`;
+      }
+
+      function vaults(d) {
+        const rows = d.sel
+          .map((v) => {
+            const inn = S.empty ? 0 : v.income,
+              out = S.empty ? 0 : v.expense,
+              sv = inn - out;
+            let budget = '';
+            if (!S.all && v.budget) {
+              const p = Math.min(100, Math.round((out / v.budget) * 100)),
+                over = out > v.budget;
+              const on = Math.round(p / 5);
+              budget = `<div><div class="seg ${over ? 'over' : ''}" role="img" aria-label="${p}% of budget">${Array.from({ length: 20 }, (_, i) => `<i class="${i < on ? 'on' : ''}"></i>`).join('')}</div>
+              <div class="bnote" style="margin-top:4px"><span>${fmt(out)} / ${fmt(v.budget)}</span>${over ? `<span class="neg">Over by ${fmt(out - v.budget)}</span>` : `<span>${fmt(v.budget - out)} left</span>`}</div></div>`;
+            }
+            return `<div class="vault"><div class="row between"><div><div class="nm row"><span class="chip" style="padding:0;width:12px;height:12px;border-width:2px;background:${VAULT_COLOR[MONTH.findIndex((m) => m.name === v.name)]};box-shadow:none"></span>${v.name}</div><div class="io">${fmt(inn)} in · ${fmt(out)} out</div></div>
+            <span class="sv ${sv < 0 ? 'neg' : 'pos'}">${sgn(sv)}</span></div>${budget}</div>`;
+          })
+          .join('');
+        return `<section class="card" aria-label="Vaults"><div class="title">${px('Vault', 20)} Vaults</div><div class="list">${rows}</div></section>`;
+      }
+
+      function drains(d) {
+        let body;
+        if (S.all) body = '<p class="empty">Not available for all time yet. Pick a month.</p>';
+        else if (!d.drains.length) body = '<p class="empty">No expenses recorded this period.</p>';
+        else {
+          const max = d.drains[0].a;
+          body = `<div class="list">${d.drains
+            .map(
+              (t, i) => `<div class="drain"><span class="rk">${i + 1}</span><span class="ic" style="background:${t.bg}">${px(t.ic, 22)}</span>
+            <div style="min-width:0"><div class="t">${t.t}</div><div class="m">${t.v} · ${t.d}</div></div><span class="a">-${fmt(t.a)}</span>
+            <div class="rel"><i style="width:${(t.a / max) * 100}%"></i></div></div>`,
+            )
+            .join('')}</div>`;
+        }
+        return `<section class="card" aria-label="Top drains"><div class="title">${px('Flame', 20)} Top drains</div>${body}</section>`;
+      }
+
+      function render() {
+        const d = derive();
+        const scroll = document.querySelector('.scroll');
+        const keep = scroll ? scroll.scrollTop : 0;
+        // render() rebuilds the DOM, so put keyboard focus back on the same control.
+        const f = document.activeElement;
+        const refocus = f && f.dataset && f.dataset.act ? `[data-act="${f.dataset.act}"]${f.dataset.v !== undefined ? `[data-v="${CSS.escape(f.dataset.v)}"]` : ''}` : null;
+        document.getElementById('app').innerHTML = `<div class="phone">
+          <header class="appbar"><button class="sqb" aria-label="Menu">${px('Menu', 20)}</button><div class="apptitle">Pocket Pixel</div><div class="avatar">${px('User', 22)}</div></header>
+          <main class="scroll">${filters()}${hero(d)}${tiles(d)}${spending(d)}${vaults(d)}${drains(d)}</main>
+          <button class="fab" aria-label="Ask the wizard">${px('Wizard', 28)}</button>
+          <nav class="tabbar"><span class="tab">${px('Home', 22)}Home</span><span class="tab on">${px('ChartColumn', 22)}Stats</span><span class="tab">${px('Coins', 22)}Debts</span><span class="tab">${px('User', 22)}Profile</span></nav>
+        </div>`;
+        document.querySelector('.scroll').scrollTop = keep;
+        if (refocus) document.querySelector(refocus)?.focus();
+        document
+          .querySelectorAll('[data-state]')
+          .forEach((b) =>
+            b.setAttribute('aria-pressed', String((b.dataset.state === 'empty' && S.empty) || (b.dataset.state === 'all' && S.all && !S.empty) || (b.dataset.state === 'month' && !S.all && !S.empty))),
+          );
+      }
+
+      document.addEventListener('keydown', (e) => {
+        if (e.key !== 'Escape' || !S.menu) return;
+        S.menu = false;
+        render();
+        document.querySelector('[data-act="menu"]')?.focus();
+      });
+
+      document.addEventListener('click', (e) => {
+        // A tap outside the vault dropdown closes it.
+        const outside = S.menu && !e.target.closest('.vmenu');
+        if (outside) S.menu = false;
+        const st = e.target.closest('[data-state]');
+        if (st) {
+          S.all = st.dataset.state === 'all';
+          S.empty = st.dataset.state === 'empty';
+          S.all && (S.view = 'cat');
+          return render();
+        }
+        const b = e.target.closest('[data-act]');
+        if (!b) return outside && render();
+        const v = b.dataset.v;
+        const acts = {
+          prev: () => S.off++,
+          next: () => S.off && S.off--,
+          current: () => (S.off = 0),
+          all: () => {
+            S.all = !S.all;
+            S.empty = false;
+          },
+          vault: () => (v ? (S.vaults.has(v) ? S.vaults.delete(v) : S.vaults.add(v)) : S.vaults.clear()),
+          view: () => (S.view = v),
+          day: () => (S.day = +v),
+          menu: () => (S.menu = !S.menu),
+          noop: () => {},
+        };
+        acts[b.dataset.act]?.();
+        render();
+      });
+      render();
+    </script>
+  </body>
+</html>

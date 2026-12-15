@@ -1,0 +1,967 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Pocket Pixel: log transaction redesign</title>
+    <style>
+      /* Fonts load from ./fonts when this file sits in docs/mock-screens; system fallbacks otherwise. */
+      @font-face {
+        font-family: 'Anybody';
+        font-weight: 800;
+        src: url('fonts/Anybody_800ExtraBold.ttf') format('truetype');
+      }
+      @font-face {
+        font-family: 'Inter';
+        font-weight: 400;
+        src: url('fonts/Inter_400Regular.ttf') format('truetype');
+      }
+      @font-face {
+        font-family: 'Inter';
+        font-weight: 700;
+        src: url('fonts/Inter_700Bold.ttf') format('truetype');
+      }
+      @font-face {
+        font-family: 'JetBrains Mono';
+        font-weight: 700;
+        src: url('fonts/JetBrainsMono_700Bold.ttf') format('truetype');
+      }
+
+      :root {
+        --bg: #141315;
+        --lowest: #0e0e10;
+        --low: #1c1b1e;
+        --surf: #201f22;
+        --high: #2a292c;
+        --highest: #353437;
+        --on: #e5e1e5;
+        --var: #c3c9b3;
+        --out: #8d937f;
+        --pri: #a5d655;
+        --onpri: #223600;
+        --sec: #edbd9a;
+        --ter: #acc7ff;
+        --terc: #6c9bf2;
+        --onterc: #00326d;
+        --err: #ffb4ab;
+        --errc: #93000a;
+        --onerrc: #ffdad6;
+        --head: 'Anybody', 'Arial Black', Impact, sans-serif;
+        --mono: 'JetBrains Mono', ui-monospace, Menlo, monospace;
+        --bevel: inset 2px 2px 0 rgba(255, 255, 255, 0.08), inset -2px -2px 0 rgba(0, 0, 0, 0.5);
+        --input: inset 0 2px 0 rgba(0, 0, 0, 0.9), inset 2px 0 0 rgba(0, 0, 0, 0.4);
+        /* accent follows the transaction type */
+        --accent: var(--err);
+      }
+      * {
+        box-sizing: border-box;
+        margin: 0;
+        padding: 0;
+      }
+      body {
+        background: #050507;
+        color: var(--on);
+        font:
+          400 14px/1.4 'Inter',
+          system-ui,
+          sans-serif;
+        padding: 32px 16px 64px;
+      }
+      button,
+      input {
+        font: inherit;
+        color: inherit;
+      }
+      button {
+        cursor: pointer;
+        background: none;
+        border: 0;
+      }
+      :focus-visible {
+        outline: 3px solid var(--ter);
+        outline-offset: 2px;
+      }
+      .px {
+        display: block;
+        flex-shrink: 0;
+        image-rendering: pixelated;
+      }
+      .mono {
+        font-family: var(--mono);
+        font-weight: 700;
+      }
+
+      /* page chrome */
+      .wrap {
+        max-width: 980px;
+        margin: 0 auto;
+        display: flex;
+        flex-wrap: wrap;
+        gap: 48px;
+        justify-content: center;
+        align-items: flex-start;
+      }
+      .side {
+        width: 390px;
+      }
+      .side h1 {
+        font: 800 26px var(--head);
+        color: var(--pri);
+        text-transform: uppercase;
+        letter-spacing: 0.04em;
+      }
+      .side h2 {
+        font: 800 16px var(--head);
+        color: var(--sec);
+        text-transform: uppercase;
+        letter-spacing: 0.06em;
+        margin: 24px 0 10px;
+      }
+      .side p {
+        color: var(--var);
+        margin-top: 6px;
+      }
+      .side ul {
+        list-style: none;
+        display: grid;
+        gap: 8px;
+        color: var(--var);
+      }
+      .side li {
+        padding-left: 16px;
+        position: relative;
+      }
+      .side li::before {
+        content: '';
+        position: absolute;
+        left: 0;
+        top: 7px;
+        width: 6px;
+        height: 6px;
+        background: var(--pri);
+      }
+      .states {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+      }
+      .states button {
+        padding: 8px 12px;
+        border: 3px solid #000;
+        background: var(--high);
+        box-shadow: var(--bevel);
+        font: 700 12px var(--mono);
+        text-transform: uppercase;
+      }
+      .states button:active {
+        transform: translateY(2px);
+      }
+
+      /* phone shell */
+      .phone {
+        position: relative;
+        width: 390px;
+        height: 844px;
+        background: var(--bg);
+        border: 4px solid #000;
+        box-shadow: 8px 8px 0 #000;
+        overflow: clip;
+      }
+      .home-hint {
+        position: absolute;
+        inset: 0;
+        padding: 70px 16px;
+        display: grid;
+        gap: 12px;
+        align-content: start;
+        opacity: 0.5;
+      }
+      .home-hint i {
+        display: block;
+        height: 72px;
+        background: var(--high);
+        border: 4px solid #000;
+      }
+      .scrim {
+        position: absolute;
+        inset: 0;
+        background: rgba(0, 0, 0, 0.7);
+      }
+
+      /* sheet */
+      .sheet {
+        position: absolute;
+        left: 0;
+        right: 0;
+        bottom: 0;
+        top: 24px;
+        display: flex;
+        flex-direction: column;
+        background: var(--surf);
+        border-top: 4px solid #000;
+        box-shadow: var(--bevel);
+      }
+      .grab {
+        width: 48px;
+        height: 5px;
+        background: var(--out);
+        margin: 8px auto 0;
+        opacity: 0.6;
+      }
+      .head {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        padding: 10px 16px 10px;
+      }
+      .head h3 {
+        flex: 1;
+        font: 800 17px var(--head);
+        color: var(--pri);
+        text-transform: uppercase;
+        letter-spacing: 0.03em;
+      }
+      .mode {
+        display: flex;
+        border: 3px solid #000;
+        background: var(--lowest);
+      }
+      .mode button {
+        padding: 6px 9px;
+        font: 700 11px var(--mono);
+        color: var(--out);
+      }
+      .mode button[aria-pressed='true'] {
+        background: var(--pri);
+        color: var(--onpri);
+      }
+      .xbtn {
+        width: 40px;
+        height: 40px;
+        display: grid;
+        place-items: center;
+        border: 3px solid #000;
+        background: var(--highest);
+        box-shadow: var(--bevel);
+      }
+      .body {
+        flex: 1;
+        overflow-y: auto;
+        scrollbar-width: none;
+        padding: 4px 16px 16px;
+        display: flex;
+        flex-direction: column;
+        gap: 14px;
+      }
+      .body::-webkit-scrollbar {
+        display: none;
+      }
+
+      /* type segmented control */
+      .seg {
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        gap: 4px;
+        padding: 4px;
+        background: #000;
+      }
+      .seg button {
+        height: 48px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: 6px;
+        background: var(--highest);
+        color: var(--out);
+        font: 700 12px var(--mono);
+        letter-spacing: 0.04em;
+        box-shadow: var(--bevel);
+      }
+      .seg button[aria-checked='true'] {
+        color: var(--c-on);
+        background: var(--c-bg);
+        box-shadow:
+          inset 2px 2px 0 rgba(255, 255, 255, 0.25),
+          inset -2px -2px 0 rgba(0, 0, 0, 0.4);
+      }
+      .seg [data-type='expense'] {
+        --c-bg: var(--errc);
+        --c-on: var(--onerrc);
+      }
+      .seg [data-type='income'] {
+        --c-bg: var(--pri);
+        --c-on: var(--onpri);
+      }
+      .seg [data-type='transfer'] {
+        --c-bg: var(--terc);
+        --c-on: var(--onterc);
+      }
+
+      /* amount hero */
+      .amount {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        padding: 14px 16px;
+        background: var(--lowest);
+        border: 4px solid #000;
+        box-shadow: var(--input);
+      }
+      .amount:focus-within {
+        border-color: var(--accent);
+      }
+      .amount .sign {
+        font: 700 34px var(--mono);
+        color: var(--accent);
+      }
+      .amount input {
+        flex: 1;
+        min-width: 0;
+        width: 100%;
+        background: none;
+        border: 0;
+        outline: 0;
+        font: 700 40px/1.1 var(--mono);
+        color: var(--accent);
+      }
+      .amount input::placeholder {
+        color: #4b4e43;
+      }
+
+      /* fields */
+      .field {
+        display: flex;
+        flex-direction: column;
+        gap: 6px;
+      }
+      .lbl {
+        font: 700 11px var(--mono);
+        color: var(--out);
+        letter-spacing: 0.08em;
+        display: flex;
+        justify-content: space-between;
+      }
+      .inp {
+        height: 52px;
+        padding: 0 14px;
+        background: var(--lowest);
+        border: 4px solid #000;
+        box-shadow: var(--input);
+        font:
+          400 16px 'Inter',
+          sans-serif;
+        width: 100%;
+      }
+      .inp:focus {
+        border-color: var(--accent);
+        outline: 0;
+      }
+      .inp::placeholder {
+        color: var(--out);
+      }
+
+      /* date chips */
+      .chips {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+      }
+      .chip {
+        height: 40px;
+        padding: 0 12px;
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        border: 3px solid #000;
+        background: var(--highest);
+        box-shadow: var(--bevel);
+        font: 700 12px var(--mono);
+        color: var(--var);
+        text-transform: uppercase;
+      }
+      .chip[aria-pressed='true'] {
+        background: var(--accent);
+        color: #000;
+      }
+      .datepick {
+        width: 40px;
+        padding: 0;
+        justify-content: center;
+        position: relative;
+        overflow: hidden;
+      }
+      .datepick input {
+        position: absolute;
+        inset: 0;
+        opacity: 0;
+        width: 100%;
+        cursor: pointer;
+      }
+
+      /* vault select (inline list so the scrolling sheet never clips it) */
+      .sel {
+        height: 52px;
+        width: 100%;
+        padding: 0 14px;
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        background: var(--lowest);
+        border: 4px solid #000;
+        box-shadow: var(--input);
+        text-align: left;
+      }
+      .sel[aria-expanded='true'] {
+        border-color: var(--accent);
+      }
+      .sel .nm {
+        flex: 1;
+        min-width: 0;
+        font:
+          700 16px 'Inter',
+          sans-serif;
+        color: var(--pri);
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+      .list {
+        border: 4px solid #000;
+        background: var(--lowest);
+        display: grid;
+      }
+      .list button {
+        height: 48px;
+        padding: 0 14px;
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        text-align: left;
+        text-transform: uppercase;
+        color: var(--on);
+      }
+      .list button + button {
+        border-top: 2px solid #000;
+      }
+      .list button[aria-selected='true'] {
+        color: var(--pri);
+        font-weight: 700;
+        background: var(--low);
+      }
+      .list .dot {
+        margin-left: auto;
+        width: 14px;
+        height: 14px;
+        background: var(--pri);
+        border: 2px solid #000;
+      }
+      .xfer {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) 44px minmax(0, 1fr);
+        gap: 8px;
+        align-items: end;
+      }
+      .xfer .sel {
+        padding: 0 10px;
+      }
+      .xfer .sel .nm {
+        font-size: 14px;
+      }
+      .swap {
+        height: 52px;
+        display: grid;
+        place-items: center;
+        border: 3px solid #000;
+        background: var(--highest);
+        box-shadow: var(--bevel);
+        color: var(--ter);
+      }
+      .err {
+        color: var(--err);
+        font-size: 13px;
+      }
+
+      /* tags */
+      .tag {
+        --tc: var(--out);
+        height: 32px;
+        padding: 0 8px;
+        display: inline-flex;
+        align-items: center;
+        gap: 5px;
+        border: 3px solid var(--tc);
+        background: var(--lowest);
+        color: var(--tc);
+        font: 700 10px var(--mono);
+        text-transform: uppercase;
+      }
+      .tag.on {
+        background: var(--tc);
+        color: #000;
+        border-color: #000;
+        box-shadow: var(--bevel);
+      }
+      .tag.new {
+        border-style: dashed;
+        color: var(--var);
+        --tc: var(--var);
+      }
+      .hint {
+        color: var(--out);
+        font-size: 12px;
+      }
+
+      /* sticky footer */
+      .foot {
+        padding: 12px 16px 28px;
+        background: var(--surf);
+        border-top: 4px solid #000;
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+      }
+      .rec {
+        height: 64px;
+        padding: 0 18px;
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        border: 4px solid #000;
+        background: var(--pri);
+        color: var(--onpri);
+        box-shadow:
+          inset 2px 2px 0 rgba(255, 255, 255, 0.3),
+          inset -2px -2px 0 rgba(0, 0, 0, 0.4),
+          0 4px 0 #344e00;
+        font: 800 20px var(--head);
+        letter-spacing: 0.05em;
+      }
+      .rec .tot {
+        margin-left: auto;
+        font: 700 18px var(--mono);
+      }
+      .rec:active:not(:disabled) {
+        transform: translateY(3px);
+        box-shadow:
+          inset -2px -2px 0 rgba(255, 255, 255, 0.05),
+          inset 2px 2px 0 rgba(0, 0, 0, 0.4);
+      }
+      .rec.transfer {
+        background: var(--terc);
+        color: var(--onterc);
+        box-shadow:
+          inset 2px 2px 0 rgba(255, 255, 255, 0.2),
+          inset -2px -2px 0 rgba(0, 0, 0, 0.4),
+          0 4px 0 #003a82;
+      }
+      .rec:disabled {
+        background: var(--highest);
+        color: var(--out);
+        box-shadow: var(--bevel);
+        cursor: not-allowed;
+      }
+      .sum {
+        text-align: center;
+        font: 700 11px var(--mono);
+        color: var(--out);
+        letter-spacing: 0.04em;
+        text-transform: uppercase;
+        min-height: 14px;
+      }
+
+      /* ai mode */
+      .ta {
+        height: 140px;
+        padding: 14px;
+        resize: none;
+        background: var(--lowest);
+        border: 4px solid #000;
+        box-shadow: var(--input);
+        font:
+          400 16px/1.5 'Inter',
+          sans-serif;
+        width: 100%;
+      }
+      .ta:focus {
+        outline: 0;
+        border-color: var(--pri);
+      }
+
+      /* toast */
+      .toast {
+        position: absolute;
+        top: 16px;
+        left: 16px;
+        right: 16px;
+        z-index: 9;
+        padding: 14px 16px;
+        background: var(--pri);
+        color: var(--onpri);
+        border: 4px solid #000;
+        box-shadow: 4px 4px 0 #000;
+        font: 800 15px var(--head);
+        text-transform: uppercase;
+        transform: translateY(-120px);
+        transition: transform 0.2s steps(4);
+      }
+      .toast.show {
+        transform: none;
+      }
+      [hidden] {
+        display: none !important;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="wrap">
+      <div class="phone" id="phone">
+        <div class="home-hint" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+        <div class="scrim"></div>
+        <div class="toast" id="toast" role="status"></div>
+
+        <section class="sheet" aria-labelledby="ttl">
+          <div class="grab"></div>
+          <div class="head">
+            <h3 id="ttl">Log new resource</h3>
+            <div class="mode" role="group" aria-label="Entry mode">
+              <button id="mManual" aria-pressed="true">MANUAL</button>
+              <button id="mAi" aria-pressed="false">AI</button>
+            </div>
+            <button class="xbtn" aria-label="Close" id="close"></button>
+          </div>
+
+          <div class="body" id="body">
+            <!-- AI mode -->
+            <div id="aiView" hidden style="display: none; flex-direction: column; gap: 12px">
+              <textarea class="ta" id="prompt" aria-label="Describe your transaction" placeholder="Describe it in your own words. e.g. Spent 24 on groceries at the market"></textarea>
+              <p class="hint">The AI fills the form for you. You review it before it is saved.</p>
+            </div>
+
+            <!-- Manual mode -->
+            <div id="form" style="display: flex; flex-direction: column; gap: 14px">
+              <div class="seg" role="radiogroup" aria-label="Transaction type" id="seg"></div>
+
+              <label class="amount" for="amt">
+                <span class="sign" id="sign" aria-hidden="true">-</span>
+                <input id="amt" inputmode="decimal" autocomplete="off" placeholder="0.00" aria-label="Amount" />
+                <span id="coin"></span>
+              </label>
+
+              <div class="field">
+                <label class="lbl" for="title"><span>WHAT WAS IT FOR?</span><span style="font-weight: 400">optional</span></label>
+                <input class="inp" id="title" placeholder="e.g. Grocery run" autocomplete="off" />
+              </div>
+
+              <div class="field">
+                <span class="lbl">DATE</span>
+                <div class="chips" id="dates"></div>
+              </div>
+
+              <div class="field" id="vaultField"></div>
+
+              <div class="field">
+                <span class="lbl"><span>TAGS</span><span style="font-weight: 400" id="tagCount"></span></span>
+                <div class="chips" id="selTags"></div>
+                <input class="inp" id="tagIn" placeholder="Search or create tag..." autocomplete="off" aria-label="Search or create tag" />
+                <div class="chips" id="sugTags"></div>
+              </div>
+            </div>
+          </div>
+
+          <div class="foot">
+            <p class="sum" id="sum"></p>
+            <button class="rec" id="rec"></button>
+          </div>
+        </section>
+      </div>
+
+      <div class="side">
+        <h1>Log transaction</h1>
+        <p>
+          Redesign of the Log New Resource sheet. Same fields and same behaviour as <code>LogResourceSheet.tsx</code>, reordered and restyled. This page is interactive: type an amount, switch type,
+          pick tags.
+        </p>
+
+        <h2>Preview states</h2>
+        <div class="states">
+          <button data-s="empty">Empty</button>
+          <button data-s="filled">Filled expense</button>
+          <button data-s="income">Income</button>
+          <button data-s="transfer">Transfer</button>
+          <button data-s="same">Transfer error</button>
+          <button data-s="ai">AI mode</button>
+        </div>
+
+        <h2>What changed</h2>
+        <ul>
+          <li>Amount is the hero field. It is large, focused on open, and takes the colour of the type (red, green, blue).</li>
+          <li>Type switch moves to the top and gets text labels. Icon-only buttons are gone.</li>
+          <li>Whole form tints with the type, so you always know what you are about to record.</li>
+          <li>Date is one tap: TODAY, NEXT MONTH or a calendar button on the right that opens the native date picker. The chosen date shows in the footer summary.</li>
+          <li>Transfer shows FROM, a swap button, and TO side by side, instead of two stacked dropdowns.</li>
+          <li>Tags: selected tags sit above the search, recent tags below it. The create chip is dashed so it reads as new.</li>
+          <li>Title is optional and says so. Placeholder text stays visible.</li>
+          <li>RECORD is pinned to the bottom, so the keyboard or scrolling never hides it. It shows the signed total and a one line summary.</li>
+          <li>Disabled RECORD is flat grey and says why ("Enter an amount"), instead of a muddy olive that looks pressed.</li>
+          <li>The AI / manual switch becomes a small header toggle instead of a full-width bar in the form.</li>
+        </ul>
+
+        <h2>Not changed</h2>
+        <ul>
+          <li>Validation: amount required, transfer needs two different vaults.</li>
+          <li>Tag rules: 5 suggestions, recent first, new tags stored upper case.</li>
+          <li>Date default: today, or the 1st of the month on screen when it is not the current month.</li>
+          <li>XP award after an income or expense is recorded. Transfers award none.</li>
+        </ul>
+      </div>
+    </div>
+
+    <script>
+      // ---- 8x8 pixel sprites ('#' = filled), same approach as home-redesign.html ----
+      const ICONS = {
+        close: ['#......#', '##....##', '.##..##.', '..####..', '..####..', '.##..##.', '##....##', '#......#'],
+        chevD: ['........', '##....##', '###..###', '.######.', '..####..', '...##...', '........', '........'],
+        coin: ['..####..', '.######.', '###..###', '##.##.##', '##.##.##', '###..###', '.######.', '..####..'],
+        up: ['...##...', '..####..', '.######.', '...##...', '...##...', '...##...', '...##...', '........'],
+        swap: ['..#.....', '.#######', '..#.....', '........', '.....#..', '#######.', '.....#..', '........'],
+        cal: ['.#....#.', '########', '########', '#......#', '#.#..#.#', '#......#', '#.#..#.#', '########'],
+        wallet: ['.######.', '#......#', '########', '#......#', '#....#.#', '#......#', '########', '........'],
+        pkg: ['..####..', '.##..##.', '########', '#..##..#', '#..##..#', '#......#', '#......#', '########'],
+        plus: ['...##...', '...##...', '...##...', '########', '########', '...##...', '...##...', '...##...'],
+        tag: ['..####..', '.######.', '##.##.##', '########', '########', '.######.', '..####..', '........'],
+      };
+      ICONS.down = [...ICONS.up].reverse();
+      ICONS.chevR = ['....##..', '...##...', '..##....', '.##.....', '.##.....', '..##....', '...##...', '....##..'].map((r) => [...r].reverse().join(''));
+      const px = (n, s = 16) =>
+        `<svg class="px" width="${s}" height="${s}" viewBox="0 0 8 8" fill="currentColor" shape-rendering="crispEdges" aria-hidden="true">${ICONS[n].map((row, y) => [...row].map((c, x) => (c === '#' ? `<rect x="${x}" y="${y}" width="1" height="1"/>` : '')).join('')).join('')}</svg>`;
+
+      // ---- sample data ----
+      const VAULTS = [
+        { id: 'v1', name: 'Main Stash', icon: 'wallet' },
+        { id: 'v2', name: 'Savings', icon: 'coin' },
+        { id: 'v3', name: 'Cash Wallet', icon: 'pkg' },
+      ];
+      // recent first, as TagPicker does
+      const TAGS = [
+        { id: 't1', name: 'Transport', color: '#3ea6ff' },
+        { id: 't2', name: 'Salary', color: '#3ecf6a' },
+        { id: 't3', name: 'Gifts', color: '#ff5c8a' },
+        { id: 't4', name: 'Dining', color: '#ff8a2b' },
+        { id: 't5', name: 'Pets', color: '#7ed321' },
+        { id: 't6', name: 'Groceries', color: '#f2c94c' },
+        { id: 't7', name: 'Bills', color: '#b48cff' },
+      ];
+      const TODAY = new Date('2026-12-16T00:00:00');
+      const iso = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+      // 1st of next month, same as the app logging on the 1st when another month is on screen
+      const nextMonth = new Date(TODAY.getFullYear(), TODAY.getMonth() + 1, 1);
+      const fmtDate = (s) => new Date(`${s}T00:00:00`).toLocaleDateString('en-GB', { weekday: 'short', day: '2-digit', month: 'short' }).replace(',', '').toUpperCase();
+
+      const TYPES = {
+        expense: { label: 'EXPENSE', icon: 'down', color: 'var(--err)', sign: '-' },
+        income: { label: 'INCOME', icon: 'up', color: 'var(--pri)', sign: '+' },
+        transfer: { label: 'TRANSFER', icon: 'swap', color: 'var(--ter)', sign: '' },
+      };
+
+      // ---- state ----
+      const fresh = () => ({ type: 'expense', amount: '', title: '', date: iso(TODAY), from: 'v1', to: 'v2', tags: [], search: '', open: null, ai: false });
+      let S = fresh();
+      const $ = (id) => document.getElementById(id);
+      const vault = (id) => VAULTS.find((v) => v.id === id);
+      const fmt = (n) => Number(n).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+      const sameVault = () => S.type === 'transfer' && S.from === S.to;
+      const valid = () => parseFloat(S.amount) > 0 && !sameVault();
+
+      $('close').innerHTML = px('close', 18);
+      $('coin').innerHTML = `<span style="color:var(--sec)">${px('coin', 28)}</span>`;
+
+      function vaultSelect(key, labelText) {
+        const v = vault(S[key]);
+        const list =
+          S.open === key
+            ? `<div class="list" role="listbox" aria-label="${labelText}">${VAULTS.map(
+                (o) =>
+                  `<button role="option" aria-selected="${o.id === S[key]}" data-pick="${key}:${o.id}"><span style="color:var(--pri)">${px(o.icon, 20)}</span>${o.name}${o.id === S[key] ? '<i class="dot"></i>' : ''}</button>`,
+              ).join('')}</div>`
+            : '';
+        return {
+          btn: `<button class="sel" aria-haspopup="listbox" aria-expanded="${S.open === key}" data-open="${key}"><span style="color:var(--pri)">${px(v.icon, 20)}</span><span class="nm">${v.name}</span><span style="color:var(--var)">${px('chevD', 14)}</span></button>`,
+          list,
+        };
+      }
+
+      function render() {
+        const t = TYPES[S.type];
+        $('phone').style.setProperty('--accent', t.color);
+        $('aiView').style.display = S.ai ? 'flex' : 'none';
+        $('form').style.display = S.ai ? 'none' : 'flex';
+        $('mManual').setAttribute('aria-pressed', !S.ai);
+        $('mAi').setAttribute('aria-pressed', S.ai);
+
+        $('seg').innerHTML = Object.entries(TYPES)
+          .filter(([k]) => k !== 'transfer' || VAULTS.length > 1)
+          .map(([k, v]) => `<button role="radio" aria-checked="${S.type === k}" data-type="${k}">${px(v.icon, 14)}${v.label}</button>`)
+          .join('');
+        $('sign').textContent = t.sign;
+        $('sign').hidden = !t.sign || !(parseFloat(S.amount) > 0);
+
+        const presets = [
+          ['TODAY', iso(TODAY)],
+          ['NEXT MONTH', iso(nextMonth)],
+        ];
+        const custom = !presets.some(([, d]) => d === S.date);
+        $('dates').innerHTML =
+          presets.map(([l, d]) => `<button class="chip" aria-pressed="${S.date === d}" data-date="${d}">${l}</button>`).join('') +
+          `<span style="flex:1"></span><label class="chip datepick" aria-pressed="${custom}" title="Pick a date">${px('cal', 16)}<input type="date" id="datePick" value="${S.date}" aria-label="Pick a date" /></label>`;
+
+        // vault(s)
+        if (S.type === 'transfer') {
+          const a = vaultSelect('from', 'From vault');
+          const b = vaultSelect('to', 'To vault');
+          $('vaultField').innerHTML = `
+            <div class="xfer">
+              <div class="field"><span class="lbl">FROM</span>${a.btn}</div>
+              <button class="swap" id="swap" aria-label="Swap vaults">${px('swap', 18)}</button>
+              <div class="field"><span class="lbl">TO</span>${b.btn}</div>
+            </div>${a.list}${b.list}${sameVault() ? '<p class="err" role="alert">Pick two different vaults.</p>' : ''}`;
+        } else {
+          const a = vaultSelect('from', 'Vault');
+          $('vaultField').innerHTML = `<span class="lbl">VAULT</span>${a.btn}${a.list}`;
+        }
+
+        // tags
+        const typed = S.search.trim().toUpperCase();
+        const unsel = TAGS.filter((x) => !S.tags.includes(x.id));
+        const pool = S.search === '' ? unsel : unsel.filter((x) => x.name.toLowerCase().includes(S.search.toLowerCase()));
+        const sug = pool.slice(0, 5);
+        const canCreate = typed && !TAGS.some((x) => x.name.toUpperCase() === typed);
+        $('tagCount').textContent = S.tags.length ? `${S.tags.length} selected` : 'optional';
+        const chip = (x, on) =>
+          `<button class="tag${on ? ' on' : ''}" style="--tc:${x.color}" data-tag="${x.id}" aria-pressed="${on}">${on ? '' : px('plus', 8)}${x.name.toUpperCase()}${on ? px('close', 8) : ''}</button>`;
+        $('selTags').innerHTML = S.tags
+          .map((id) =>
+            chip(
+              TAGS.find((x) => x.id === id),
+              true,
+            ),
+          )
+          .join('');
+        $('sugTags').innerHTML =
+          (S.search === '' && sug.length ? '<span class="hint" style="width:100%">Recent</span>' : '') +
+          sug.map((x) => chip(x, false)).join('') +
+          (canCreate ? `<button class="tag new" data-create="${typed}">${px('plus', 8)}CREATE: ${typed}</button>` : '') +
+          (!sug.length && !canCreate ? '<span class="hint">No more tags.</span>' : '');
+
+        // footer
+        const ok = valid();
+        const rec = $('rec');
+        rec.disabled = !ok;
+        rec.className = 'rec' + (S.type === 'transfer' ? ' transfer' : '');
+        const amt = parseFloat(S.amount) > 0 ? `${t.sign}${fmt(S.amount)}` : '';
+        rec.innerHTML = S.ai ? `${px('pkg', 22)}SEND<span class="tot"></span>` : `${px('pkg', 22)}RECORD<span class="tot">${ok ? amt : ''}</span>`;
+        $('sum').textContent = S.ai
+          ? ''
+          : !(parseFloat(S.amount) > 0)
+            ? 'Enter an amount to continue'
+            : sameVault()
+              ? 'Pick two different vaults'
+              : `${t.label} · ${S.type === 'transfer' ? `${vault(S.from).name} to ${vault(S.to).name}` : vault(S.from).name} · ${fmtDate(S.date)}`;
+        if (S.ai) {
+          rec.disabled = !$('prompt').value.trim();
+          $('sum').textContent = 'Describe your transaction to continue';
+        }
+      }
+
+      // ---- events (delegated) ----
+      document.addEventListener('click', (e) => {
+        const el = e.target.closest('[data-type],[data-date],[data-open],[data-pick],[data-tag],[data-create],#swap,#mManual,#mAi,#rec,#close');
+        if (!el) return;
+        if (el.dataset.type) {
+          S.type = el.dataset.type;
+          S.open = null;
+          if (S.type === 'transfer' && S.from === S.to) S.to = VAULTS.find((v) => v.id !== S.from).id;
+        } else if (el.dataset.date) S.date = el.dataset.date;
+        else if (el.dataset.open) S.open = S.open === el.dataset.open ? null : el.dataset.open;
+        else if (el.dataset.pick) {
+          const [k, id] = el.dataset.pick.split(':');
+          S[k] = id;
+          S.open = null;
+        } else if (el.dataset.tag) ((S.tags = S.tags.includes(el.dataset.tag) ? S.tags.filter((x) => x !== el.dataset.tag) : [...S.tags, el.dataset.tag]), ((S.search = ''), ($('tagIn').value = '')));
+        else if (el.dataset.create) {
+          const id = 'n' + Date.now();
+          TAGS.push({ id, name: el.dataset.create[0] + el.dataset.create.slice(1).toLowerCase(), color: '#8d937f' });
+          S.tags.push(id);
+          S.search = '';
+          $('tagIn').value = '';
+        } else if (el.id === 'swap') [S.from, S.to] = [S.to, S.from];
+        else if (el.id === 'mManual') S.ai = false;
+        else if (el.id === 'mAi') S.ai = true;
+        else if (el.id === 'close') return toast('Sheet closes (mock)');
+        else if (el.id === 'rec') {
+          if (S.ai) {
+            S = { ...fresh(), type: 'expense', amount: '24', title: 'Grocery run', tags: ['t6'] };
+            $('amt').value = '24';
+            $('title').value = 'Grocery run';
+            $('prompt').value = '';
+            toast('Parsed. Review and record.');
+            return render();
+          }
+          toast(`Recorded ${TYPES[S.type].label} ${fmt(S.amount)}`);
+          S = fresh();
+          $('amt').value = '';
+          $('title').value = '';
+          $('tagIn').value = '';
+        }
+        render();
+      });
+      $('amt').addEventListener('input', (e) => {
+        // digits and one dot, max 2 decimals
+        e.target.value = e.target.value.replace(/[^0-9.]/g, '').replace(/^(\d*\.?\d{0,2}).*$/, '$1');
+        S.amount = e.target.value;
+        render();
+      });
+      $('title').addEventListener('input', (e) => (S.title = e.target.value));
+      $('tagIn').addEventListener('input', (e) => {
+        S.search = e.target.value;
+        render();
+      });
+      $('prompt').addEventListener('input', render);
+      document.addEventListener('change', (e) => {
+        if (e.target.id === 'datePick' && e.target.value) {
+          S.date = e.target.value;
+          render();
+        }
+      });
+
+      let tt;
+      function toast(msg) {
+        const t = $('toast');
+        t.textContent = msg;
+        t.classList.add('show');
+        clearTimeout(tt);
+        tt = setTimeout(() => t.classList.remove('show'), 1800);
+      }
+
+      // ---- preview states ----
+      const STATES = {
+        empty: () => fresh(),
+        filled: () => ({ ...fresh(), amount: '24.50', title: 'Grocery run', tags: ['t6', 't1'] }),
+        income: () => ({ ...fresh(), type: 'income', amount: '3200', title: 'December salary', tags: ['t2'] }),
+        transfer: () => ({ ...fresh(), type: 'transfer', amount: '500', title: 'Monthly savings', from: 'v1', to: 'v2' }),
+        same: () => ({ ...fresh(), type: 'transfer', amount: '500', from: 'v1', to: 'v1' }),
+        ai: () => ({ ...fresh(), ai: true }),
+      };
+      document.querySelectorAll('[data-s]').forEach((b) =>
+        b.addEventListener('click', () => {
+          S = STATES[b.dataset.s]();
+          $('amt').value = S.amount;
+          $('title').value = S.title;
+          $('tagIn').value = '';
+          $('prompt').value = '';
+          render();
+        }),
+      );
+      render();
+    </script>
+  </body>
+</html>
