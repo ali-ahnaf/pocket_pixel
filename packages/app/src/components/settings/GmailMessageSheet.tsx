@@ -60,7 +60,7 @@ export function GmailMessageSheet({ gmailMessageId, labelId, onParsedForReview, 
         onParsedForReview(outcome.parsed, vaultId);
         close();
       } else if (outcome.status === 'success') {
-        showToast(`Logged ${outcome.parsed.title}: ${formatCurrency(outcome.parsed.amount)}`);
+        showToast(`Logged ${outcome.parsed.title}: ${formatCurrency(outcome.parsed.amount)}`, 'success');
         close();
       } else if (outcome.status === 'needs-ai-setup') {
         setNeedsAiSetup(true);

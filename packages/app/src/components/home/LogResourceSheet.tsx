@@ -99,8 +99,9 @@ export function LogResourceSheet({ vaults, tags, selectedMonth, selectedYear, pr
   // The transaction is already saved, so a failure here must not fail the log.
   const awardXp = async (): Promise<void> => {
     try {
-      const message = awardMessage(await gamificationService.recordLog(userId));
-      if (message) showToast(message);
+      const result = await gamificationService.recordLog(userId);
+      const message = awardMessage(result);
+      if (message) showToast(message, result.leveledUp ? 'levelup' : 'xp');
     } catch (err) {
       logger.error('Award XP failed', { err });
     }

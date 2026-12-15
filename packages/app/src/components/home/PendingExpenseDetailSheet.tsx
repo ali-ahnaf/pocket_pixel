@@ -76,7 +76,7 @@ export function PendingExpenseDetailSheet({ item, onResolved, onParsedForReview,
         onParsedForReview(item, outcome.parsed);
         close();
       } else if (outcome.status === 'success') {
-        showToast(`Logged ${outcome.parsed.title}: ${formatCurrency(outcome.parsed.amount)}`);
+        showToast(`Logged ${outcome.parsed.title}: ${formatCurrency(outcome.parsed.amount)}`, 'success');
         onResolved(item.id, true);
         close();
       } else if (outcome.status === 'needs-ai-setup') {

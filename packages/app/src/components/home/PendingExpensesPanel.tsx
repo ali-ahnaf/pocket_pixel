@@ -71,12 +71,12 @@ export function PendingExpensesPanel({ vaults, tags, selectedMonth, selectedYear
                 if (logged > 0) onTransactionCreatedRef.current();
                 if (announce && syncedAt !== null) {
                   const fromTemplates = logged > 0 ? `, logged ${logged} from templates` : '';
-                  showToast(`Fetched ${enqueued} email${enqueued === 1 ? '' : 's'}${fromTemplates}. Last fetch ${formatTime(new Date(syncedAt).toISOString())}`);
+                  showToast(`Fetched ${enqueued} email${enqueued === 1 ? '' : 's'}${fromTemplates}. Last fetch ${formatTime(new Date(syncedAt).toISOString())}`, 'success');
                 }
               },
               (err) => {
                 logger.warn('Gmail sync failed', { err });
-                if (announce) showToast('Gmail fetch failed');
+                if (announce) showToast('Gmail fetch failed', 'error');
               },
             ),
             // Android only; a no-op without SMS access. No success toast, it would cover the Gmail one.
@@ -86,7 +86,7 @@ export function PendingExpensesPanel({ vaults, tags, selectedMonth, selectedYear
               },
               (err) => {
                 logger.warn('SMS sync failed', { err });
-                if (announce) showToast('SMS fetch failed');
+                if (announce) showToast('SMS fetch failed', 'error');
               },
             ),
           ]);
@@ -134,7 +134,7 @@ export function PendingExpensesPanel({ vaults, tags, selectedMonth, selectedYear
       () => handleResolved(id, false),
       (err) => {
         logger.error('Dismiss pending expense failed', { err });
-        showToast('Dismiss failed');
+        showToast('Dismiss failed', 'error');
       },
     );
   };
@@ -148,7 +148,7 @@ export function PendingExpensesPanel({ vaults, tags, selectedMonth, selectedYear
       setTemplating({ watcher, sample });
     } catch (err) {
       logger.warn('Open template editor failed', { err });
-      showToast('Could not open the template editor');
+      showToast('Could not open the template editor', 'error');
     }
   };
 

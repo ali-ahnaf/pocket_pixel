@@ -1,0 +1,316 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Pocket Pixel: toast redesign</title>
+    <link rel="stylesheet" href="mock.css" />
+    <style>
+      body {
+        background: #050507;
+        color: #e5e1e5;
+        font-family: 'Inter', sans-serif;
+        padding: 32px;
+      }
+      h1 {
+        font:
+          800 28px 'Anybody',
+          sans-serif;
+        color: #a5d655;
+        text-transform: uppercase;
+        margin-bottom: 8px;
+      }
+      h2 {
+        font:
+          800 18px 'Anybody',
+          sans-serif;
+        text-transform: uppercase;
+        margin: 40px 0 8px;
+      }
+      p.note {
+        font-size: 14px;
+        line-height: 21px;
+        color: #c3c9b3;
+        max-width: 760px;
+        margin-bottom: 16px;
+      }
+      .grid {
+        flex-direction: row;
+        flex-wrap: wrap;
+        gap: 32px;
+      }
+      .cap {
+        font:
+          700 12px/12px 'JetBrains Mono',
+          monospace;
+        color: #8d937f;
+        text-transform: uppercase;
+        margin-bottom: 8px;
+      }
+      .replay {
+        align-self: flex-start;
+        margin-top: 8px;
+        padding: 6px 12px;
+        background: #2a292c;
+        color: #e5e1e5;
+        border: 3px solid #000;
+        font:
+          700 12px 'JetBrains Mono',
+          monospace;
+        text-transform: uppercase;
+        cursor: pointer;
+      }
+
+      /* Fake screen behind the toast so overlap with the app bar is visible. */
+      .frame {
+        width: 390px;
+        height: 300px;
+        overflow: hidden;
+        background: #141315;
+      }
+      .frame .appbar {
+        padding-top: 55px;
+      }
+      .frame .body {
+        padding: 16.91px;
+        gap: 12px;
+      }
+      .frame .rncard {
+        height: 64px;
+        opacity: 0.6;
+      }
+      .frame .tabbar-stub {
+        position: absolute;
+        left: 0;
+        right: 0;
+        bottom: 0;
+        height: 84px;
+        background: #1c1b1e;
+        border-top: 4.23px solid #000;
+      }
+
+      /* Shared toast position: 16.91px gutters, 55px from top (inset 47 + 8), as in Toast.tsx. */
+      .toast {
+        position: absolute;
+        left: 16.91px;
+        right: 16.91px;
+        z-index: 10;
+      }
+      .toast.top {
+        top: 55px;
+      }
+      .toast.bottom {
+        bottom: 16px;
+      }
+
+      /* Current design: one plain box. */
+      .toast.current {
+        padding: 12.69px;
+        background: #2a292c;
+        border: 4.23px solid #000;
+        box-shadow: 8px 8px 0 #000;
+      }
+      .toast.current span {
+        font:
+          400 14.8px/22px 'Inter',
+          sans-serif;
+        color: #e5e1e5;
+      }
+
+      /* Proposed design: icon tile + kind label + message + countdown strip. */
+      .toast.new {
+        --accent: #8d937f;
+        --on-accent: #0e0e10;
+        flex-direction: row;
+        background: #2a292c;
+        border: 4.23px solid #000;
+        box-shadow:
+          inset 2px 2px 0 rgba(255, 255, 255, 0.08),
+          inset -2px -2px 0 rgba(0, 0, 0, 0.5),
+          8px 8px 0 #000;
+        animation: drop 0.18s steps(4) both;
+      }
+      .toast.new.bottom {
+        animation-name: rise;
+      }
+      .toast.new.success {
+        --accent: #a5d655;
+        --on-accent: #223600;
+      }
+      .toast.new.xp {
+        --accent: #edbd9a;
+        --on-accent: #613f25;
+      }
+      .toast.new.levelup {
+        --accent: #acc7ff;
+        --on-accent: #00326d;
+      }
+      .toast.new.error {
+        --accent: #ffb4ab;
+        --on-accent: #93000a;
+      }
+      .toast.new .tile {
+        width: 52px;
+        align-self: stretch;
+        align-items: center;
+        justify-content: center;
+        background: var(--accent);
+        border-right: 4.23px solid #000;
+        box-shadow:
+          inset 2px 2px 0 rgba(255, 255, 255, 0.3),
+          inset -2px -2px 0 rgba(0, 0, 0, 0.25);
+      }
+      .toast.new .tile svg {
+        fill: var(--on-accent);
+      }
+      .toast.new .txt {
+        flex: 1 1 0;
+        flex-shrink: 1;
+        padding: 10px 12.69px 14px;
+        gap: 4px;
+      }
+      .toast.new .kind {
+        font:
+          700 12px/12px 'JetBrains Mono',
+          monospace;
+        text-transform: uppercase;
+        letter-spacing: 0.6px;
+        color: var(--accent);
+      }
+      .toast.new .msg {
+        font:
+          400 14.8px/22px 'Inter',
+          sans-serif;
+        color: #e5e1e5;
+      }
+      .toast.new .timer {
+        position: absolute;
+        left: 0;
+        bottom: 0;
+        height: 4px;
+        width: 100%;
+        background: var(--accent);
+        transform-origin: left;
+        animation: drain 3s linear both;
+      }
+      @keyframes drain {
+        to {
+          transform: scaleX(0);
+        }
+      }
+      @keyframes drop {
+        from {
+          opacity: 0;
+          transform: translateY(-16px);
+        }
+      }
+      @keyframes rise {
+        from {
+          opacity: 0;
+          transform: translateY(16px);
+        }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        .toast.new,
+        .toast.new .timer {
+          animation: none;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <h1>Toast redesign</h1>
+    <p class="note">
+      Proposal for approval, nothing in the app is changed yet. Same position, 3 second lifetime and pixel borders as today. What is new: a colored icon tile, a short kind label, and a strip that
+      drains to show how long is left. Press replay to see the motion.
+    </p>
+
+    <h2>Today</h2>
+    <p class="note">One neutral box for every message. A failure looks the same as a reward.</p>
+    <div class="grid">
+      <div>
+        <div class="cap">All kinds</div>
+        <div class="frame">
+          <div class="appbar"><div class="title">Pocket Pixel</div></div>
+          <div class="body">
+            <div class="rncard"></div>
+            <div class="rncard"></div>
+          </div>
+          <div class="tabbar-stub"></div>
+          <div class="toast top current"><span>Logged Groceries: 42.50</span></div>
+        </div>
+      </div>
+      <div>
+        <div class="cap">Error, same look</div>
+        <div class="frame">
+          <div class="appbar"><div class="title">Pocket Pixel</div></div>
+          <div class="body">
+            <div class="rncard"></div>
+            <div class="rncard"></div>
+          </div>
+          <div class="tabbar-stub"></div>
+          <div class="toast top current"><span>Gmail fetch failed</span></div>
+        </div>
+      </div>
+    </div>
+
+    <h2>Proposed</h2>
+    <p class="note">
+      Five kinds, each with its own accent color from the existing theme (primary, secondary, tertiary, error, outline) and a 8x8 pixel icon. Bottom position keeps the same look and slides up instead
+      of down.
+    </p>
+    <div class="grid" id="proposed"></div>
+
+    <script>
+      // 8x8 pixel icons, 1 = filled. Real app would register these through pixelIcons.ts.
+      const ICONS = {
+        success: ['00000000', '00000011', '00000110', '11001100', '01111000', '00110000', '00000000', '00000000'],
+        xp: ['00011000', '00011000', '11111111', '01111110', '00111100', '01111110', '01100110', '00000000'],
+        levelup: ['00011000', '00111100', '01111110', '11111111', '00011000', '00011000', '00011000', '00011000'],
+        error: ['00011000', '00011000', '00011000', '00011000', '00011000', '00000000', '00011000', '00011000'],
+        info: ['00111000', '00111000', '00000000', '00111000', '00111000', '00111000', '00111000', '00111000'],
+      };
+      const icon = (kind) => {
+        const rects = ICONS[kind].flatMap((row, y) => [...row].map((c, x) => (c === '1' ? `<rect x="${x}" y="${y}" width="1" height="1"/>` : ''))).join('');
+        return `<svg class="ic" width="28" height="28" viewBox="0 0 8 8" shape-rendering="crispEdges">${rects}</svg>`;
+      };
+
+      const SAMPLES = [
+        { kind: 'success', label: 'Logged', msg: 'Logged Groceries: 42.50', pos: 'top', cap: 'Success' },
+        { kind: 'xp', label: 'XP', msg: '+10 XP Daily log', pos: 'top', cap: 'XP award' },
+        { kind: 'levelup', label: 'Level up', msg: '+25 XP 7 day streak. Level up! You are level 4', pos: 'top', cap: 'Level up (2 lines)' },
+        { kind: 'info', label: 'Info', msg: 'Fetched 3 emails. Last fetch 14:05', pos: 'top', cap: 'Info' },
+        { kind: 'error', label: 'Error', msg: 'Gmail fetch failed', pos: 'top', cap: 'Error' },
+        { kind: 'info', label: 'Info', msg: 'Subscriptions and recurring bills', pos: 'bottom', cap: 'Bottom, truncated tag name' },
+      ];
+
+      const frame = (s) => `
+        <div>
+          <div class="cap">${s.cap}</div>
+          <div class="frame">
+            <div class="appbar"><div class="title">Pocket Pixel</div></div>
+            <div class="body"><div class="rncard"></div><div class="rncard"></div></div>
+            <div class="tabbar-stub"></div>
+            <div class="toast new ${s.kind} ${s.pos}" role="status" aria-live="polite">
+              <div class="tile">${icon(s.kind)}</div>
+              <div class="txt"><span class="kind">${s.label}</span><span class="msg">${s.msg}</span></div>
+              <div class="timer"></div>
+            </div>
+          </div>
+          <button class="replay" type="button">Replay</button>
+        </div>`;
+
+      const root = document.getElementById('proposed');
+      root.innerHTML = SAMPLES.map(frame).join('');
+      root.addEventListener('click', (e) => {
+        if (!e.target.classList.contains('replay')) return;
+        const toast = e.target.parentElement.querySelector('.toast');
+        toast.style.animation = 'none';
+        toast.querySelector('.timer').style.animation = 'none';
+        void toast.offsetWidth; // restart CSS animation
+        toast.style.animation = '';
+        toast.querySelector('.timer').style.animation = '';
+      });
+    </script>
+  </body>
+</html>

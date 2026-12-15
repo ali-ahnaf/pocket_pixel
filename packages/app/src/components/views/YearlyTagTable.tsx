@@ -36,7 +36,7 @@ function TruncatedText({ children, style }: { children: string; style: StyleProp
         numberOfLines={1}
         style={style}
         onLayout={(e) => setBoxWidth(e.nativeEvent.layout.width)}
-        onPress={isTruncated ? () => showToast(children, 'bottom') : undefined}
+        onPress={isTruncated ? () => showToast(children, 'info', 'bottom') : undefined}
         accessibilityRole={isTruncated ? 'button' : undefined}
         accessibilityHint={isTruncated ? 'Shows the full value' : undefined}
         suppressHighlighting

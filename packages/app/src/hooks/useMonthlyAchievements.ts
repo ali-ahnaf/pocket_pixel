@@ -18,7 +18,7 @@ export function useMonthlyAchievements(): void {
         .evaluateLastMonth(userId)
         .then((result) => {
           const message = awardMessage(result);
-          if (message) showToast(message);
+          if (message) showToast(message, result.leveledUp ? 'levelup' : 'xp');
         })
         .catch((err) => logger.error('Monthly achievements failed', { err }))
         .finally(() => (running = false));
