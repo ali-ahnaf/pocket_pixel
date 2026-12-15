@@ -75,7 +75,7 @@ To rebuild a video, run `node docs/demo/build.mjs <id>` (needs Google Chrome and
 </td>
     <td valign="top">
 
-<video src="docs/demo/out/add-expense.mp4" controls muted playsinline width="240"><a href="docs/demo/out/add-expense.mp4">Watch the video</a></video>
+https://github.com/user-attachments/assets/8c2dc278-d02a-44e4-a643-c053ea5949bb
 
 </td>
   </tr>
@@ -92,7 +92,7 @@ To rebuild a video, run `node docs/demo/build.mjs <id>` (needs Google Chrome and
 </td>
     <td valign="top">
 
-<video src="docs/demo/out/gmail-watcher.mp4" controls muted playsinline width="240"><a href="docs/demo/out/gmail-watcher.mp4">Watch the video</a></video>
+https://github.com/user-attachments/assets/52054458-b781-46d4-97fe-8b256f969e89
 
 </td>
   </tr>
@@ -111,7 +111,7 @@ SMS reading only works in the Android build.
 </td>
     <td valign="top">
 
-<video src="docs/demo/out/sms-watcher.mp4" controls muted playsinline width="240"><a href="docs/demo/out/sms-watcher.mp4">Watch the video</a></video>
+https://github.com/user-attachments/assets/59ed2766-0ab1-4c65-b9cb-0cac6a023201
 
 </td>
   </tr>
@@ -127,7 +127,7 @@ SMS reading only works in the Android build.
 </td>
     <td valign="top">
 
-<video src="docs/demo/out/ai-wizard.mp4" controls muted playsinline width="240"><a href="docs/demo/out/ai-wizard.mp4">Watch the video</a></video>
+https://github.com/user-attachments/assets/d182551b-0ff3-4d01-9c36-d0932a578113
 
 </td>
   </tr>
@@ -141,7 +141,7 @@ The Debts tab keeps reusable dues, such as money a friend owes you or a loan you
 </td>
     <td valign="top">
 
-<video src="docs/demo/out/debts.mp4" controls muted playsinline width="240"><a href="docs/demo/out/debts.mp4">Watch the video</a></video>
+https://github.com/user-attachments/assets/ae119e7d-b61c-46ab-8b22-0a36effbf1da
 
 </td>
   </tr>
@@ -155,7 +155,7 @@ The Analytics tab shows income, spending and net yield for a month, a year or al
 </td>
     <td valign="top">
 
-<video src="docs/demo/out/analytics.mp4" controls muted playsinline width="240"><a href="docs/demo/out/analytics.mp4">Watch the video</a></video>
+https://github.com/user-attachments/assets/c5b0bf03-9e39-4297-9e17-e59ca92891d0
 
 </td>
   </tr>
@@ -169,7 +169,7 @@ Choose an avatar and player name, then manage your vaults (with a default vault 
 </td>
     <td valign="top">
 
-<video src="docs/demo/out/profile-guide.mp4" controls muted playsinline width="240"><a href="docs/demo/out/profile-guide.mp4">Watch the video</a></video>
+https://github.com/user-attachments/assets/2766d359-06d0-432b-8838-9716974d8e2b
 
 </td>
   </tr>
@@ -183,7 +183,7 @@ An adventure is a trip or project with its own budget. Add the items you plan to
 </td>
     <td valign="top">
 
-<video src="docs/demo/out/adventures.mp4" controls muted playsinline width="240"><a href="docs/demo/out/adventures.mp4">Watch the video</a></video>
+https://github.com/user-attachments/assets/bdb1124c-5796-4bfb-ae96-886b971900a4
 
 </td>
   </tr>
@@ -197,7 +197,7 @@ Open the side menu and choose Tabular view to see a year of spending month by mo
 </td>
     <td valign="top">
 
-<video src="docs/demo/out/tabular-view.mp4" controls muted playsinline width="240"><a href="docs/demo/out/tabular-view.mp4">Watch the video</a></video>
+https://github.com/user-attachments/assets/e828753c-3d01-46c1-98a1-734fde3e7122
 
 </td>
   </tr>
