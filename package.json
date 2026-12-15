@@ -7,6 +7,7 @@
   "scripts": {
     "dev:app": "npm run start --workspace=packages/app",
     "dev:ios": "npm run ios --workspace=packages/app",
+    "dev:android": "npm run android --workspace=packages/app",
     "build": "npm run build --workspaces --if-present",
     "build:shared": "npm run build --workspace=packages/shared",
     "test:app": "npm run test --workspace=packages/app"
