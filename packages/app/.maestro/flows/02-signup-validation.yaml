@@ -16,12 +16,15 @@ appId: com.pocketpixel.app
 - tapOn: Sir Budgetalot
 - inputText: Maestro
 - pressKey: Enter
+- waitForAnimationToEnd
 - tapOn: hero@guild.com
 - inputText: not-an-email
 - pressKey: Enter
+- waitForAnimationToEnd
 - tapOn: ••••••••
 - inputText: short
 - pressKey: Enter
+- waitForAnimationToEnd
 - tapOn: Begin Adventure
 - assertVisible: Invalid email
 - assertVisible: Min 8 characters
