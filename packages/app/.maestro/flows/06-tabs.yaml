@@ -1,0 +1,17 @@
+# Every bottom tab opens its screen, and Home comes back.
+appId: com.pocketpixel.app
+---
+- runFlow: ../subflows/launch.yaml
+- tapOn: DEBTS
+- extendedWaitUntil:
+    visible: No dues yet.
+    timeout: 10000
+- tapOn: PROFILE
+- extendedWaitUntil:
+    visible: Player Profile
+    timeout: 10000
+- tapOn: STATS
+- tapOn: HOME
+- extendedWaitUntil:
+    visible: Recent Drops
+    timeout: 10000
