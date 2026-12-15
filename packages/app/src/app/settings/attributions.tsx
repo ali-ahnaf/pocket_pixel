@@ -1,21 +1,16 @@
-// STUB: GitHub contributors roster (the web page fetches it from the GitHub API). No local data layer for this in packages/app yet, so it uses hardcoded stub data.
+import type { ContributorDto } from '@expense-tracker/shared';
+import { useEffect, useState } from 'react';
 import { Image, Linking, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ms } from 'react-native-size-matters';
 import { BackButton } from '../../components/BackButton';
-import { AVATARS, avatarSource } from '../../lib/static';
+import { StatusNote } from '../../components/settings/StatusNote';
+import { contributorsService, logger } from '../../services';
 import { color, font, shadow, gutter, space, text } from '../../theme';
 import { PixelIcon } from '../../components/PixelIcon';
 import { IconText } from '../../components/IconText';
 
 const REPO_CONTRIBUTORS_PAGE = 'https://github.com/ali-ahnaf/pocket_pixel/graphs/contributors';
-
-interface Contributor {
-  readonly id: number;
-  readonly login: string;
-  readonly contributions: number;
-  readonly avatar: string;
-}
 
 interface Rank {
   readonly name: string;
@@ -50,21 +45,26 @@ const GUILD_MASTER: Rank = { name: 'GUILD MASTER', max: Number.POSITIVE_INFINITY
 
 const rankFor = (contributions: number): Rank => RANKS.find((rank) => contributions <= rank.max) ?? GUILD_MASTER;
 
-const STUB_CONTRIBUTORS: readonly Contributor[] = [
-  { id: 1, login: 'contributor-one', contributions: 72, avatar: AVATARS[0] },
-  { id: 2, login: 'contributor-two', contributions: 18, avatar: AVATARS[1] },
-  { id: 3, login: 'contributor-three', contributions: 6, avatar: AVATARS[2] },
-  { id: 4, login: 'contributor-four', contributions: 2, avatar: AVATARS[3] },
-  { id: 5, login: 'contributor-five', contributions: 1, avatar: AVATARS[4] },
-];
-
 const openContributors = (): void => {
   Linking.openURL(REPO_CONTRIBUTORS_PAGE);
 };
 
 export default function AttributionsScreen() {
   const insets = useSafeAreaInsets();
-  const contributors = STUB_CONTRIBUTORS;
+  const [contributors, setContributors] = useState<ContributorDto[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    contributorsService
+      .list()
+      .then(setContributors)
+      .catch((err) => {
+        logger.error('Load contributors failed', { err });
+        setError(err instanceof Error ? err.message : 'Something went wrong');
+      })
+      .finally(() => setLoading(false));
+  }, []);
 
   return (
     <ScrollView
@@ -100,6 +100,9 @@ export default function AttributionsScreen() {
           </View>
         </View>
 
+        {loading && <StatusNote label="Loading heroes…" />}
+        {error && <StatusNote tone="error" label={error} />}
+
         <View style={styles.grid}>
           {contributors.map((contributor) => {
             const rank = rankFor(contributor.contributions);
@@ -111,7 +114,7 @@ export default function AttributionsScreen() {
                 onPress={openContributors}
                 style={({ pressed }) => [styles.hero, pressed && styles.heroPressed]}
               >
-                <Image source={avatarSource(contributor.avatar)} style={styles.avatar} accessibilityIgnoresInvertColors />
+                <Image source={{ uri: contributor.avatarUrl }} style={styles.avatar} accessibilityIgnoresInvertColors />
                 <Text numberOfLines={1} style={styles.login}>
                   {contributor.login}
                 </Text>
