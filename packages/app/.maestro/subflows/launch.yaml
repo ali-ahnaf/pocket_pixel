@@ -1,0 +1,7 @@
+# Restarts the app and keeps its data: the account and session left by earlier flows.
+appId: com.pocketpixel.app
+---
+- launchApp
+- extendedWaitUntil:
+    visible: Recent Drops
+    timeout: 15000

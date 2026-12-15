@@ -1,0 +1,25 @@
+# Creates the account the other flows use (maestro@example.com) and lands on the empty home screen.
+appId: com.pocketpixel.app
+---
+- launchApp:
+    clearState: true
+    clearKeychain: true
+- extendedWaitUntil:
+    visible: Player Login
+    timeout: 15000
+- tapOn: Create Account
+- extendedWaitUntil:
+    visible: Create Hero
+    timeout: 10000
+- tapOn: Sir Budgetalot
+- inputText: Maestro
+- tapOn: hero@guild.com
+- inputText: maestro@example.com
+- tapOn: ••••••••
+- inputText: password123
+- hideKeyboard
+- tapOn: Begin Adventure
+- extendedWaitUntil:
+    visible: Recent Drops
+    timeout: 15000
+- assertVisible: No drops this month

@@ -1,0 +1,19 @@
+# Logout returns to the sign-in screen, a wrong password is rejected, and the right one signs back in.
+appId: com.pocketpixel.app
+---
+- runFlow: ../subflows/launch.yaml
+- tapOn: Open menu
+- tapOn: Logout
+- extendedWaitUntil:
+    visible: Player Login
+    timeout: 10000
+- tapOn: hero@guild.com
+- inputText: maestro@example.com
+- tapOn: ••••••••
+- inputText: wrong-password
+- hideKeyboard
+- tapOn: Enter the World
+- assertVisible: Invalid credentials
+- assertNotVisible: Recent Drops
+- launchApp
+- runFlow: ../subflows/signin.yaml

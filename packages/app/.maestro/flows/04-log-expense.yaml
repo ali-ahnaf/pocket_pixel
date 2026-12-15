@@ -1,0 +1,18 @@
+# Logs an expense by hand (AI entry is off by default, so no model call) and sees it on the home list.
+appId: com.pocketpixel.app
+---
+- runFlow: ../subflows/launch.yaml
+- tapOn: Log new resource
+- extendedWaitUntil:
+    visible: LOG NEW RESOURCE
+    timeout: 10000
+- tapOn: e.g. Grocery run
+- inputText: Coffee
+- tapOn: '0.00'
+- inputText: '12.50'
+- hideKeyboard
+- tapOn: RECORD
+- extendedWaitUntil:
+    visible: Edit Coffee
+    timeout: 10000
+- assertNotVisible: No drops this month

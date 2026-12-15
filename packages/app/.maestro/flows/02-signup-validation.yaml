@@ -1,0 +1,26 @@
+# Sign-up rejects empty and invalid input and stays on the screen.
+appId: com.pocketpixel.app
+---
+- launchApp:
+    clearState: true
+    clearKeychain: true
+- extendedWaitUntil:
+    visible: Player Login
+    timeout: 15000
+- tapOn: Create Account
+- extendedWaitUntil:
+    visible: Create Hero
+    timeout: 10000
+- tapOn: Begin Adventure
+- assertVisible: Required
+- tapOn: Sir Budgetalot
+- inputText: Maestro
+- tapOn: hero@guild.com
+- inputText: not-an-email
+- tapOn: ••••••••
+- inputText: short
+- hideKeyboard
+- tapOn: Begin Adventure
+- assertVisible: Invalid email
+- assertVisible: Min 8 characters
+- assertNotVisible: Recent Drops
