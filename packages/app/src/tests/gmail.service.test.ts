@@ -77,6 +77,7 @@ describe('Gmail on device', () => {
   let pending: PendingGmailExpenseService;
   let templates: EmailTemplatesService;
   let preferences: PreferencesService;
+  let transactions: TransactionsService;
 
   // A fake IMAP server over `mailbox`. UIDs are 1-based positions in `mailbox`; SEARCH SINCE ignores the date (the tests assert on the date it was given).
   const newSession = (): FakeSession => {
@@ -157,7 +158,7 @@ describe('Gmail on device', () => {
     const tagsRepo = new TagsRepository();
     const templatesRepo = new EmailTemplatesRepository();
     const preferencesRepo = new PreferencesRepository();
-    const transactions = new TransactionsService(new TransactionsRepository(), new VaultsRepository());
+    transactions = new TransactionsService(new TransactionsRepository(), new VaultsRepository());
 
     gmail = new GmailService(store, watcherRepo, pendingRepo, openSession, templatesRepo, tagsRepo, transactions);
     watchers = new VaultWatchersService(watcherRepo, new VaultsRepository());
@@ -169,6 +170,11 @@ describe('Gmail on device', () => {
   // `upsert` without a watcher id adds a listener, so start every test with none.
   beforeEach(async () => {
     await AppDataSource.getRepository(VaultGmailWatcher).clear();
+  });
+
+  // Logs out the shared session so its idle timer does not outlive the test.
+  afterEach(async () => {
+    await gmail.disconnect(userId);
   });
 
   const connectAndBaseline = async (): Promise<void> => {
@@ -252,11 +258,12 @@ describe('Gmail on device', () => {
     expect(second.enqueued).toBe(0);
     expect(second.syncedAt).toBe(connections.get(userId)?.syncedAt);
 
-    // One session per sync, each logged out, and only the watched folder is read, since the baseline minus the 10 minute overlap.
+    // Both syncs share one session (connect's own check session is logged out), and only the watched folder is read, since the baseline minus the 10 minute overlap.
     const syncSessions = sessions.slice(1);
-    expect(syncSessions).toHaveLength(2);
-    expect(sessions.every((session) => session.logout.mock.calls.length === 1)).toBe(true);
-    expect(syncSessions[0].examine.mock.calls).toEqual([[BANKS]]);
+    expect(syncSessions).toHaveLength(1);
+    expect(sessions[0].logout).toHaveBeenCalledTimes(1);
+    expect(syncSessions[0].logout).not.toHaveBeenCalled();
+    expect(syncSessions[0].examine.mock.calls).toEqual([[BANKS], [BANKS]]);
     expect(syncSessions[0].searchSince.mock.calls[0][0]).toEqual(new Date(syncedAt - 10 * 60 * 1000));
 
     const items = await pending.list(userId);
@@ -496,6 +503,129 @@ describe('Gmail on device', () => {
     acceptedPassword = PASSWORD;
     expect(await gmail.connect(userId, 'ada@gmail.com', PASSWORD)).toMatchObject({ connected: true, reconnectRequired: false });
     expect(connections.get(userId)?.syncedAt).toEqual(expect.any(Number));
+  });
+
+  describe('shared IMAP session', () => {
+    afterEach(() => {
+      jest.useRealTimers();
+    });
+
+    it('reuses one session across sequential calls', async () => {
+      await connectAndBaseline();
+      openSession.mockClear();
+
+      await gmail.listLabels(userId);
+      await gmail.listRecentMessages(userId, BANKS);
+
+      expect(openSession).toHaveBeenCalledTimes(1);
+      expect(sessions[1].logout).not.toHaveBeenCalled();
+    });
+
+    it('runs concurrent calls one at a time on the shared session', async () => {
+      await connectAndBaseline();
+      let inFlight = 0;
+      let overlapped = false;
+      openSession.mockImplementationOnce(async () => {
+        const session = newSession();
+        const track =
+          <A extends unknown[], R>(fn: (...args: A) => Promise<R>) =>
+          async (...args: A): Promise<R> => {
+            inFlight += 1;
+            if (inFlight > 1) overlapped = true;
+            await new Promise<void>((resolve) => setImmediate(resolve));
+            try {
+              return await fn(...args);
+            } finally {
+              inFlight -= 1;
+            }
+          };
+        session.listFolders.mockImplementation(track(session.listFolders.getMockImplementation() ?? (async () => [])));
+        session.examine.mockImplementation(track(session.examine.getMockImplementation() ?? (async () => undefined)));
+        return session;
+      });
+
+      await Promise.all([gmail.listLabels(userId), gmail.listRecentMessages(userId, BANKS), gmail.listLabels(userId)]);
+
+      expect(overlapped).toBe(false);
+      expect(sessions.slice(1)).toHaveLength(1);
+    });
+
+    it('retries once on a fresh session when the reused one has gone stale', async () => {
+      await connectAndBaseline();
+      await gmail.listLabels(userId);
+      sessions[1].listFolders.mockRejectedValueOnce(new Error('socket closed'));
+
+      expect(await gmail.listLabels(userId)).toHaveLength(2);
+
+      expect(sessions).toHaveLength(3);
+      expect(sessions[1].logout).toHaveBeenCalledTimes(1);
+      expect(sessions[2].listFolders).toHaveBeenCalledTimes(1);
+    });
+
+    it('keeps the session when the server answers a command with NO', async () => {
+      await connectAndBaseline();
+      deletedFolders = ['Gone'];
+
+      await expect(gmail.listRecentMessages(userId, 'Gone')).rejects.toBeInstanceOf(ImapCommandError);
+      await gmail.listLabels(userId);
+
+      expect(sessions.slice(1)).toHaveLength(1);
+      expect(sessions[1].logout).not.toHaveBeenCalled();
+    });
+
+    it('flags reconnect and drops the session when Gmail rejects the app password', async () => {
+      await connectAndBaseline();
+      await gmail.listLabels(userId);
+      sessions[1].listFolders.mockRejectedValueOnce(new ImapAuthError('rejected'));
+
+      await expect(gmail.listLabels(userId)).rejects.toMatchObject({ constructor: AppError, statusCode: 401 });
+
+      expect(sessions[1].logout).toHaveBeenCalledTimes(1);
+      expect(connections.get(userId)?.reconnectRequired).toBe(true);
+      expect(sessions).toHaveLength(2);
+    });
+
+    it('logs the session out after a minute idle', async () => {
+      await connectAndBaseline();
+      jest.useFakeTimers();
+      await gmail.listLabels(userId);
+
+      // The idle drop queues behind the lock, so it lands a few promise ticks after the timer fires.
+      await jest.advanceTimersByTimeAsync(59 * 1000);
+      expect(sessions[1].logout).not.toHaveBeenCalled();
+      await jest.advanceTimersByTimeAsync(1000);
+      expect(sessions[1].logout).toHaveBeenCalledTimes(1);
+
+      await gmail.listLabels(userId);
+      expect(sessions).toHaveLength(3);
+    });
+
+    it('logs the session out on disconnect', async () => {
+      await connectAndBaseline();
+      await gmail.listLabels(userId);
+
+      await gmail.disconnect(userId);
+
+      expect(sessions[1].logout).toHaveBeenCalledTimes(1);
+    });
+
+    it('waits for a command in flight before disconnect logs the session out', async () => {
+      await connectAndBaseline();
+      await gmail.listLabels(userId);
+      let finishListing: () => void = () => undefined;
+      sessions[1].listFolders.mockImplementationOnce(() => new Promise((resolve) => (finishListing = () => resolve([]))));
+
+      const listing = gmail.listLabels(userId);
+      await new Promise<void>((resolve) => setImmediate(resolve));
+      const disconnecting = gmail.disconnect(userId);
+      await new Promise<void>((resolve) => setImmediate(resolve));
+      expect(sessions[1].logout).not.toHaveBeenCalled();
+
+      finishListing();
+      await Promise.all([listing, disconnecting]);
+
+      expect(sessions[1].logout).toHaveBeenCalledTimes(1);
+    });
   });
 
   it('rejects a watcher on a vault the user does not own', async () => {
