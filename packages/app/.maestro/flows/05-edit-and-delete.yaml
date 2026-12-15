@@ -1,7 +1,11 @@
 # Renames the expense that 04 logged, then deletes it.
+# The row sits below the fold, and the first tap after a scroll is swallowed on iOS, so tap plain text before each row tap.
 appId: com.pocketpixel.app
 ---
 - runFlow: ../subflows/launch.yaml
+- scrollUntilVisible:
+    element: Edit Coffee
+- tapOn: Recent Drops
 - tapOn: Edit Coffee
 - extendedWaitUntil:
     visible: Edit Transaction
@@ -9,15 +13,14 @@ appId: com.pocketpixel.app
 - tapOn: Title
 - eraseText: 20
 - inputText: Latte
-- hideKeyboard
+- pressKey: Enter
 - tapOn: SAVE CHANGES
-- extendedWaitUntil:
-    visible: Edit Latte
-    timeout: 10000
+- scrollUntilVisible:
+    element: Edit Latte
 - assertNotVisible: Edit Coffee
+- tapOn: Recent Drops
 - tapOn: Edit Latte
 - tapOn: DELETE TRANSACTION
 - tapOn: CONFIRM
-- extendedWaitUntil:
-    visible: No drops this month
-    timeout: 10000
+- scrollUntilVisible:
+    element: No drops this month
