@@ -1,9 +1,10 @@
 import { useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { ms } from 'react-native-size-matters';
-import { RETRO_AVATARS, retroCharacter, retroSprite } from '../lib/static';
+import { RETRO_AVATARS, RETRO_CHARACTERS, retroCharacter } from '../lib/static';
 import { color, font, shadow, space, text } from '../theme';
 import { BottomSheetModal } from './BottomSheetModal';
+import { AvatarSprite } from './AvatarSprite';
 import { Button } from './Button';
 import { PixelIcon } from './PixelIcon';
 
@@ -37,7 +38,7 @@ export function AvatarPickerModal({ currentAvatar, onSelect, onClose }: AvatarPi
               const avatar = pageAvatars[i];
               if (!avatar) return <View key={`empty-${i}`} style={styles.tile} />;
               const isSelected = avatar === selected;
-              const character = retroCharacter(avatar) ?? 'Knight';
+              const character = retroCharacter(avatar) ?? RETRO_CHARACTERS[0];
               return (
                 <Pressable
                   key={avatar}
@@ -47,7 +48,7 @@ export function AvatarPickerModal({ currentAvatar, onSelect, onClose }: AvatarPi
                   onPress={() => setSelected(avatar)}
                   style={[styles.tile, styles.option, isSelected ? styles.selected : styles.unselected]}
                 >
-                  <PixelIcon name={retroSprite(character, isSelected ? 'rich' : 'tight')} size={ms(80)} />
+                  <AvatarSprite character={character} mood={isSelected ? 'happy' : 'neutral'} size={ms(80)} />
                 </Pressable>
               );
             })}
