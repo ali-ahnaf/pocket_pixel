@@ -1,0 +1,231 @@
+<!doctype html>
+<!-- Renders one demo frame. Open as demo.html#<scene-id>/<step-index>. build.mjs screenshots every step. -->
+<html lang="en"><head><meta charset="utf-8"><title>Pocket Pixel demo frame</title>
+<link rel="stylesheet" href="../mock-screens/mock.css">
+<style>
+html,body{background:#050507;margin:0}
+body{width:390px}
+#phone{position:relative;width:390px;height:844px;overflow:hidden;background:#141315;font-family:'Inter',sans-serif;color:#e5e1e5}
+iframe{position:absolute;left:0;top:-32px;width:390px;height:876px;border:0;background:#141315}
+.layer{position:absolute;inset:0}
+.scrim{position:absolute;inset:0;background:rgba(0,0,0,.65);z-index:30}
+.sheet{position:absolute;left:0;right:0;bottom:0;z-index:31;background:#201f22;border-top:4.23px solid #000;padding:0 16.91px 44px;gap:14px}
+.sh-head{flex-direction:row;align-items:center;justify-content:space-between;padding:14px 0 10px;border-bottom:4.23px solid #000;margin:0 -16.91px;padding-left:16.91px;padding-right:16.91px}
+.sh-head .t{font:800 17px 'Anybody',sans-serif;color:#a5d655;text-transform:uppercase}
+.sh-head .x{width:34px;height:34px;align-items:center;justify-content:center;background:#2a292c;border:4.23px solid #000;font:700 14px 'JetBrains Mono',monospace}
+.prompt{display:block;min-height:120px;background:#0e0e10;border:4.23px solid #000;padding:12px;font:400 16px/22px 'Inter',sans-serif;color:#e5e1e5}
+.prompt.ph{color:#8d937f}
+.caret{display:inline-block;width:2px;height:18px;background:#a5d655;vertical-align:text-bottom}
+.row-toggle{flex-direction:row;align-items:center;justify-content:space-between}
+.row-toggle span{font:700 12.69px 'JetBrains Mono',monospace;text-transform:uppercase;color:#c3c9b3}
+.sw{width:50px;height:26px;border:4.23px solid #000;padding:2px;background:#4a4a4a;align-items:flex-start}
+.sw.on{background:#a5d655;align-items:flex-end}
+.sw i{display:block;width:14px;height:14px;background:#e5e1e5}
+.amt-box{flex-direction:row;align-items:center;gap:10px;background:#0e0e10;border:4.23px solid #000;padding:6px 12px;min-height:56px}
+.amt-box .c{font:800 22px 'Anybody',sans-serif;color:#a5d655}
+.amt-box .v{font:800 26px 'Anybody',sans-serif}
+.tags{flex-direction:row;gap:8px}
+.tags span{border:2.11px solid #000;padding:6px 10px;background:#2a292c;font:700 11px 'JetBrains Mono',monospace;text-transform:uppercase;color:#c3c9b3}
+.tags span.on{background:#a5d655;color:#223600}
+.dd{flex-direction:row;align-items:center;justify-content:space-between;background:#0e0e10;border:4.23px solid #000;padding:0 14px;min-height:52px;font:400 16px 'Inter',sans-serif}
+.dd.ph{color:#8d937f}
+.tgl{flex-direction:row;gap:8px}
+.tgl .btn{flex:1 1 0}
+/* settings pages */
+.page-pad{position:absolute;inset:0;padding:63px 16.91px 40px;gap:16.91px;overflow:hidden}
+.win{border:4.23px solid #000;background:#2a292c;box-shadow:inset 2px 2px 0 rgba(255,255,255,.08),inset -2px -2px 0 rgba(0,0,0,.5)}
+.win-title{flex-direction:row;align-items:center;gap:10px;background:#201f22;border-bottom:4.23px solid #000;padding:10px 14px;font:800 16px 'Anybody',sans-serif;color:#a5d655;text-transform:uppercase}
+.win-body{padding:16px;gap:14px}
+.hint{font:400 13px/19px 'Inter',sans-serif;color:#c3c9b3}
+.note{flex-direction:row;align-items:center;gap:8px;border:2.11px solid #8d937f;background:#141315;padding:8px 10px;font:700 12px/16px 'JetBrains Mono',monospace;color:#c3c9b3}
+.note.ok{border-color:#a5d655;color:#a5d655}
+.sec-title{flex-direction:row;align-items:center;gap:8px;font:800 15px 'Anybody',sans-serif;text-transform:uppercase;color:#e5e1e5}
+.divider{border-top:4.23px solid #000;padding-top:14px}
+.vcardm{border:4.23px solid #000;background:#201f22;padding:12px;gap:10px}
+.vcardm .n{font:800 15px 'Anybody',sans-serif;text-transform:uppercase}
+.bubble{border:4.23px solid #000;padding:12px;font:400 14px/20px 'Inter',sans-serif;gap:4px}
+.bubble.w{background:#2a292c;margin-right:30px}
+.bubble.u{background:#a5d655;color:#223600;margin-left:60px;font-weight:700}
+.bubble .who{font:700 10.5px 'JetBrains Mono',monospace;color:#edbd9a;text-transform:uppercase}
+.chip{border:4.23px solid #000;background:#613f25;color:#daac8a;padding:8px 12px;font:800 12px 'Anybody',sans-serif;text-transform:uppercase}
+/* floating wizard caption + svg overlay (siblings of #phone, positioned over it) */
+body{position:relative;height:844px;overflow:hidden}
+#ov{position:absolute;left:0;top:0;z-index:70;pointer-events:none}
+#cap{position:absolute;left:14px;width:362px;z-index:80;flex-direction:row;align-items:flex-start;gap:0;filter:drop-shadow(0 6px 0 rgba(0,0,0,.55))}
+#cap::before{content:'';position:absolute;inset:-12px -10px -12px -12px;z-index:-1;background:rgba(240,240,248,.24);border:2px solid rgba(255,255,255,.55)}
+#cap .av{width:56px;height:56px;margin:-10px -14px 0 0;z-index:2;border:4.23px solid #000;background:#613f25;align-items:center;justify-content:center;box-shadow:inset 2px 2px 0 rgba(255,255,255,.1),inset -2px -2px 0 rgba(0,0,0,.4)}
+#cap .box{flex:1 1 0;border:4.23px solid #000;background:#2a292c;padding:8px 12px 10px 26px;gap:3px;box-shadow:inset 2px 2px 0 rgba(255,255,255,.08),inset -2px -2px 0 rgba(0,0,0,.5)}
+#cap .who{font:700 10.5px 'JetBrains Mono',monospace;color:#edbd9a;text-transform:uppercase;letter-spacing:.6px;flex-direction:row;justify-content:space-between}
+#cap .who b{color:#8d937f;font-weight:700}
+#cap .msg{font:700 14.5px/20px 'Inter',sans-serif;color:#e5e1e5}
+</style></head>
+<body>
+<div id="phone"></div>
+<svg id="ov" width="390" height="844" shape-rendering="crispEdges"></svg>
+<div id="cap"><div class="av"><svg class="ic" width="46" height="46" viewBox="0 0 16 16" shape-rendering="crispEdges"><path fill="#0e0e10" d="M9 0h1v1h-1zM8 1h1v1h-1zM10 1h1v1h-1zM2 2h1v1h-1zM7 2h1v1h-1zM11 2h1v1h-1zM1 3h1v1h-1zM3 3h1v1h-1zM5 3h3v1h-3zM11 3h3v1h-3zM0 4h1v1h-1zM4 4h1v1h-1zM14 4h1v1h-1zM1 5h1v1h-1zM3 5h1v1h-1zM5 5h1v1h-1zM13 5h1v1h-1zM2 6h1v1h-1zM6 6h1v1h-1zM12 6h1v1h-1zM6 7h1v1h-1zM12 7h1v1h-1zM5 8h1v1h-1zM13 8h1v1h-1zM6 9h1v1h-1zM10 9h4v1h-4zM5 10h1v1h-1zM9 10h1v1h-1zM12 10h1v1h-1zM14 10h1v1h-1zM4 11h1v1h-1zM8 11h1v1h-1zM11 11h1v1h-1zM15 11h1v1h-1zM3 12h1v1h-1zM7 12h1v1h-1zM12 12h1v1h-1zM14 12h1v1h-1zM2 13h1v1h-1zM6 13h1v1h-1zM13 13h1v1h-1zM2 14h1v1h-1zM5 14h1v1h-1zM3 15h2v1h-2z"/><path fill="#f5c542" d="M9 1h1v1h-1zM9 2h2v1h-2zM9 3h1v1h-1zM5 4h1v1h-1zM8 4h3v1h-3zM13 4h1v1h-1zM6 5h6v1h-6zM8 6h3v1h-3zM8 7h1v1h-1zM10 7h1v1h-1zM6 8h2v1h-2zM12 8h1v1h-1z"/><path fill="#fff3a8" d="M8 2h1v1h-1zM2 3h1v1h-1zM8 3h1v1h-1zM1 4h3v1h-3zM6 4h2v1h-2zM11 4h2v1h-2zM2 5h1v1h-1zM7 6h1v1h-1zM7 7h1v1h-1zM13 10h1v1h-1zM12 11h3v1h-3zM13 12h1v1h-1z"/><path fill="#c98a1b" d="M10 3h1v1h-1zM12 5h1v1h-1zM11 6h1v1h-1zM11 7h1v1h-1zM11 8h1v1h-1z"/><path fill="#b48cff" d="M9 7h1v1h-1zM8 8h2v1h-2zM7 9h2v1h-2zM6 10h2v1h-2zM5 11h2v1h-2zM4 12h2v1h-2zM3 13h2v1h-2zM3 14h1v1h-1z"/><path fill="#5b3cc4" d="M10 8h1v1h-1zM9 9h1v1h-1zM8 10h1v1h-1zM7 11h1v1h-1zM6 12h1v1h-1zM5 13h1v1h-1zM4 14h1v1h-1z"/></svg></div><div class="box"><div class="who"><span>Aldric the Wise</span><b id="n"></b></div><div class="msg" id="msg"></div></div></div>
+<script src="scenes.js"></script>
+<script>
+const $ = (id) => document.getElementById(id);
+const status = '<div class="statusbar"><span class="time">9:41</span><div class="right"><div class="bars"><i style="height:4px"></i><i style="height:6px"></i><i style="height:8px"></i><i style="height:11px"></i></div><div class="battery"><i></i></div></div></div><div class="homebar"></div>';
+const frame = (src) => `<iframe id="bg" src="${src}"></iframe>`;
+const back = (label) => `<div class="back"><span>◀ ${label}</span></div>`;
+const win = (icon, title, body) => `<div class="win"><div class="win-title"><span>${icon}</span><span>${title}</span></div><div class="win-body">${body}</div></div>`;
+const note = (txt, ok) => `<div class="note ${ok ? 'ok' : ''}"><span>${ok ? '✔' : '•'}</span><span>${txt}</span></div>`;
+const btn = (label, kind = 'primary', size = 'lg') => `<div class="btn ${kind} ${size}"><span>${label}</span></div>`;
+const field = (label, value, ph) => `<div style="width:100%"><span class="label">${label}</span><div class="input ${value ? '' : 'ph'}" style="width:100%">${value || ph}</div></div>`;
+const sheet = (title, body) => `<div class="scrim"></div><div class="sheet"><div class="sh-head"><span class="t">${title}</span><div class="x"><span>✕</span></div></div>${body}</div>`;
+const vault = (name, extra = '') => `<div class="vcardm"><span class="n">${name}</span>${extra}${btn('↯ Set Up Automation', 'primary', 'md')}</div>`;
+const vaultWindow = (kind) =>
+  `<div class="win-body divider" style="padding:0;border:0"></div>` +
+  win('◆', kind === 'sms' ? 'Bank SMS Watch' : 'Bank Alert Watch',
+    `<span class="hint">Attach one or more ${kind === 'sms' ? 'SMS' : 'Gmail'} listeners to a vault. Add templates to a listener to log matching ${kind === 'sms' ? 'texts' : 'emails'} on this device, instantly.</span>` +
+    note(`Checks for new ${kind === 'sms' ? 'texts' : 'mail'} each time you open the app`) +
+    vault('Main Stash', `<span class="hint">No listener yet. Pick a ${kind === 'sms' ? 'sender' : 'Gmail label'} to start logging this vault's bank ${kind === 'sms' ? 'texts' : 'emails'}.</span>`));
+
+const screens = {
+  home: () => frame('../mock-screens/home.html'),
+  stats: () => frame('../mock-screens/stats.html'),
+  flow: () => frame('../mock-screens/sms-automation.html'),
+  'log-prompt': (s) =>
+    frame('../mock-screens/home.html') +
+    sheet('Log New Resource',
+      `<div class="prompt ${s.text ? '' : 'ph'}">${s.text ? s.text + '<span class="caret"></span>' : 'Describe your transaction... e.g. Spent 24 on groceries at the market'}</div>` +
+      btn('➤ SEND', 'primary', 'lg') +
+      `<div class="row-toggle"><span>⚙ Manual entry</span><div class="sw"><i></i></div></div>`),
+  'log-manual': () =>
+    frame('../mock-screens/home.html') +
+    sheet('Log New Resource',
+      `<div class="row-toggle"><span>✦ Manual entry</span><div class="sw on"><i></i></div></div>` +
+      `<div class="input">Grocery run</div>` +
+      `<div class="amt-box"><span class="c">⛁</span><span class="v">24.00</span></div>` +
+      `<div class="tgl">${btn('Expense', 'primary', 'sm')}${btn('Income', 'ghost', 'sm')}${btn('Transfer', 'ghost', 'sm')}</div>` +
+      `<div class="dd"><span>Main Stash</span><span>▾</span></div>` +
+      `<div class="tags"><span class="on">Groceries</span><span>Transport</span><span>Rent</span></div>` +
+      btn('▣ RECORD', 'primary', 'lg')),
+  'gmail-connect': (s) =>
+    `<div class="page-pad">${back('Settings')}` +
+    win('✉', 'Gmail Connection',
+      `<span class="hint">Grant read-only access to your Gmail so bank alert emails can be scanned for transactions. Google will ask you to approve the gmail.readonly scope.</span>` +
+      (s.connected ? note('Connected as adventurer@example.com', true) : '') +
+      btn(s.connected ? 'Reconnect Gmail' : 'Connect Gmail')) +
+    (s.connected ? vaultWindow('gmail') : '') + `</div>`,
+  'sms-access': (s) =>
+    `<div class="page-pad">${back('Settings')}` +
+    win('▤', 'SMS Access',
+      `<span class="hint">Let the app read your SMS inbox so bank alert texts can be logged as transactions. Texts are read on this phone only and only from the senders you add below.</span>` +
+      (s.granted ? note('SMS access granted', true) : '') +
+      (s.granted ? '' : btn('Allow SMS Access'))) +
+    (s.granted ? vaultWindow('sms') : '') + `</div>`,
+  'automation-empty': (s) =>
+    `<div class="page-pad">${back(s.source === 'sms' ? 'SMS' : 'Gmail')}` +
+    `<div class="add"><span>${s.source === 'sms' ? 'No trigger yet. Tap to add an SMS sender' : 'No trigger yet. Tap to pick a Gmail label'}</span></div></div>`,
+  'gmail-listener': (s) =>
+    screens['automation-empty']({ source: 'gmail' }) +
+    sheet('↯ New Listener',
+      `<div><span class="label">Gmail label</span><div class="dd ${s.filled ? '' : 'ph'}"><span>${s.filled ? 'bank-alerts' : 'Pick a label'}</span><span>▾</span></div></div>` +
+      field('Subject filter (optional)', s.filled ? 'Debit Alert' : '', 'e.g. Debit Alert. Leave blank to match any subject') +
+      btn('Save Listener')),
+  'sms-listener': (s) =>
+    screens['automation-empty']({ source: 'sms' }) +
+    sheet('↯ New SMS Listener',
+      field('Sender', s.filled ? 'PIXELBANK' : '', 'e.g. BRAC BANK') +
+      `<span class="hint" style="margin-top:-8px">Exactly as it shows in your messages app. Case does not matter.</span>` +
+      field('Text filter (optional)', s.filled ? 'debited' : '', 'e.g. debited. Leave blank to match any text') +
+      btn('Save Listener')),
+  'ai-key': (s) =>
+    `<div class="page-pad">${back('Settings')}` +
+    win('✦', 'OpenRouter AI',
+      `<span class="hint">Bring your own OpenRouter API key to power expense parsing. Your key is kept in this phone's secure storage (Keychain on iOS, Keystore on Android) and is only ever sent to OpenRouter.</span>` +
+      note(s.saved ? 'Key saved' : 'No key saved yet', s.saved) +
+      field('OpenRouter API Key', s.key || s.saved ? '••••••••••••••••' : '', 'sk-or-...') +
+      (s.saved ? note('OpenRouter key saved', true) : '') +
+      btn('Save Key') +
+      `<div class="divider"><span class="sec-title">Model</span></div>` +
+      `<span class="hint">Pick which OpenRouter model to use. This choice is not secret.</span>` +
+      `<div class="dd ph"><span>${s.saved ? 'Choose a model' : 'Save a key first'}</span><span>▾</span></div>`) + `</div>`,
+  wizard: (s) =>
+    frame('../mock-screens/stats.html') +
+    sheet('Aldric the Wise',
+      `<div class="bubble w"><span class="who">Aldric the Wise</span><span>Greetings, adventurer! I am Aldric the Wise, keeper of thy coin. Choose a query or ask thine own, and I shall divine thy fortunes.</span></div>` +
+      (s.answered
+        ? `<div class="bubble u">Where is my gold going?</div><div class="bubble w ans"><span class="who">Aldric the Wise</span><span>Behold! The Other guild drinks the most gold (⛁ 1,366), then Rent (⛁ 1,250) and Groceries (⛁ 890). Tame the Other guild first, and thy coffers shall thank thee.</span></div>`
+        : `<div style="gap:8px"><div class="chip">✦ Where is my gold going?</div><div class="chip">Am I on track this month?</div><div class="chip">How can I save more coin?</div></div>`) +
+      `<div class="input ph">Ask the wizard...</div>`),
+};
+
+const [sceneId, idx] = location.hash.slice(1).split('/');
+const scene = SCENES.find((s) => s.id === sceneId);
+const step = scene.steps[+idx];
+$('phone').innerHTML = screens[step.screen](step);
+if (!$('bg')) $('phone').insertAdjacentHTML('beforeend', status);
+$('msg').textContent = step.cap;
+$('n').textContent = `${+idx + 1}/${scene.steps.length}`;
+const bg = $('bg');
+
+// Pixel pointing hand: X = outline, w = fill. Fingertip is the top of columns 4-5.
+const HAND = ['....XX.......', '...XwwX......', '...XwwX......', '...XwwX......', '...XwwXXX....', '...XwwXwwXX..', 'XX.XwwXwwXwX.', 'XwXXwwwwwwwwX', 'XwwXwwwwwwwwX', '.XwwwwwwwwwwX', '.XwwwwwwwwwwX', '..XwwwwwwwwX.', '..XwwwwwwwwX.', '...XwwwwwwX..', '...XwwwwwwX..', '...XXXXXXXX..'];
+const hand = (tx, ty, k = 3) =>
+  HAND.map((row, y) => [...row].map((c, x) => (c === '.' ? '' : `<rect x="${tx - 5 * k + x * k}" y="${ty - 1 * k + y * k}" width="${k}" height="${k}" fill="${c === 'X' ? '#000' : '#fff'}"/>`)).join('')).join('');
+
+// "frame:" targets live inside the mock iframe, which is shifted up 32px (the mocks have body padding).
+const rectOf = (sel) => {
+  const inFrame = sel.startsWith('frame:');
+  const el = (inFrame ? bg.contentDocument : document).querySelector(inFrame ? sel.slice(6) : sel);
+  const r = el.getBoundingClientRect();
+  return { x: r.left, y: r.top + (inFrame ? -32 : 0), w: r.width, h: r.height };
+};
+
+const overlay = () => {
+  const cap = $('cap');
+  if (!step.target) return cap.style.setProperty('bottom', '44px');
+  const t = rectOf(step.target);
+  const pad = 6;
+  const H = { x: Math.max(4, t.x - pad), y: t.y - pad, w: Math.min(382, t.w + pad * 2), h: t.h + pad * 2 };
+  H.w = Math.min(H.w, 390 - 4 - H.x);
+  // Caption sits 56px above the target, else below it, else at the far top or bottom. A step can force it with `pos`.
+  const capH = cap.getBoundingClientRect().height;
+  const pos = step.pos ?? (H.y - 56 - capH >= 62 ? 'above' : H.y + H.h + 56 + capH <= 796 ? 'below' : H.y + H.h / 2 >= 400 ? 'top' : 'bottom');
+  cap.style.setProperty('top', `${{ above: H.y - 56 - capH, below: H.y + H.h + 56, top: 64, bottom: 844 - 44 - capH }[pos]}px`);
+  const c = cap.getBoundingClientRect();
+  let out = `<rect x="${H.x}" y="${H.y}" width="${H.w}" height="${H.h}" fill="none" stroke="#000" stroke-width="11"/><rect x="${H.x}" y="${H.y}" width="${H.w}" height="${H.h}" fill="none" stroke="#ffd54a" stroke-width="5" stroke-dasharray="14 8"/>`;
+  const above = c.bottom <= H.y;
+  const ax = Math.min(Math.max(H.x + H.w / 2, c.left + 24), c.right - 24);
+  const y1 = above ? c.bottom + 14 : c.top - 14;
+  const y2 = above ? H.y - 6 : H.y + H.h + 6;
+  const d = above ? 1 : -1;
+  if (Math.abs(y2 - y1) >= 24 && Math.abs(y2 - y1) <= 130) {
+    const base = y2 - d * 16;
+    out += `<line x1="${ax}" y1="${y1}" x2="${ax}" y2="${base}" stroke="#000" stroke-width="11"/><line x1="${ax}" y1="${y1}" x2="${ax}" y2="${base}" stroke="#ffd54a" stroke-width="5"/>`;
+    out += `<polygon points="${ax - 12},${base} ${ax + 12},${base} ${ax},${y2}" fill="#ffd54a" stroke="#000" stroke-width="4" stroke-linejoin="miter"/>`;
+  }
+  if (step.tap) {
+    const tx = t.w > 120 ? t.x + t.w * 0.88 : t.x + t.w / 2;
+    const ty = t.y + t.h / 2;
+    out += `<circle cx="${tx}" cy="${ty}" r="26" fill="none" stroke="#000" stroke-width="9"/><circle cx="${tx}" cy="${ty}" r="26" fill="none" stroke="#fff" stroke-width="4"/>`;
+    out += `<circle cx="${tx}" cy="${ty}" r="14" fill="none" stroke="#000" stroke-width="8"/><circle cx="${tx}" cy="${ty}" r="14" fill="none" stroke="#ffd54a" stroke-width="3"/>`;
+    out += hand(tx, ty);
+  }
+  $('ov').innerHTML = out;
+};
+
+const ready = () => (document.fonts.ready.then(overlay), document.fonts.ready.then(() => (document.title = 'ready')));
+if (bg) {
+  bg.addEventListener('load', () => {
+    // Home frames: optionally put the freshly logged transaction on top of the list (needs --allow-file-access-from-files).
+    if (step.added) {
+      const d = bg.contentDocument;
+      const first = d.querySelector('.drop');
+      const row = first.cloneNode(true);
+      const gmail = step.added === 'gmail';
+      row.querySelector('.drop-title').textContent = gmail ? 'Pixel Mart' : 'Grocery run';
+      row.querySelector('.amt').textContent = gmail ? '-⛁ 42.00' : '-⛁ 24.00';
+      row.querySelector('.chips9 span').textContent = 'Groceries';
+      const metas = row.querySelectorAll('.meta');
+      metas[0].textContent = 'Nov 30';
+      metas[1].textContent = '9:41 PM';
+      first.parentNode.insertBefore(row, first);
+    }
+    bg.contentDocument.fonts.ready.then(ready);
+  });
+} else ready();
+</script></body></html>
