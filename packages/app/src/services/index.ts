@@ -17,6 +17,7 @@ import { MonthlyRecapService } from './monthly-recap.service';
 import { AdventuresService } from './adventures.service';
 import { EmailTemplatesService } from './email-templates.service';
 import { SmsService } from './sms.service';
+import { ContributorsService } from './contributors.service';
 
 export const logger = new Logger();
 export const transactionsService = new TransactionsService();
@@ -33,6 +34,7 @@ export const aiService = new AiService();
 export const authService = new AuthService();
 export const gmailService = new GmailService();
 export const smsService = new SmsService();
+export const contributorsService = new ContributorsService();
 export const vaultWatchersService = new VaultWatchersService();
 export const emailTemplatesService = new EmailTemplatesService();
 // Built last: its defaults read gmailService, aiService and transactionsService above.
@@ -61,4 +63,5 @@ export {
   AdventuresService,
   EmailTemplatesService,
   SmsService,
+  ContributorsService,
 };
