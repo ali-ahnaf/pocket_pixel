@@ -149,7 +149,10 @@ export class PendingGmailExpenseService {
     ]);
 
     const matched = parseWithTemplates(templates, email, new Set(tags.map((tag) => tag.id)));
-    if (matched) return { status: 'success', parsed: matched.parsed };
+    if (matched) {
+      const { parsed } = matched;
+      return { status: 'success', parsed: parsed.tagIds.length > 0 ? parsed : { ...parsed, tagIds: await this.transactions.tagIdsFromHistory(userId, parsed.title) } };
+    }
     if (preference && !preference.aiFallbackEnabled) return { status: 'unmatched' };
 
     return this.ai.extractTransactionFromEmail(email, tags, row.guidanceHint, row.transactionDay);

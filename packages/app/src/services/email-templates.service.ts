@@ -23,7 +23,8 @@ export class EmailTemplatesService {
 
   /** All of a user's templates, oldest first (the order they are tried in). */
   async listForUser(userId: string): Promise<EmailTemplateDto[]> {
-    const templates = await this.templates.findManyForUser(userId);
+    const [templates, tags] = await Promise.all([this.templates.findManyForUser(userId), this.tags.findManyForUser(userId)]);
+    const liveTagIds = new Set(tags.map((tag) => tag.id));
     return templates.map((template) => ({
       id: template.id,
       watcherId: template.watcherId,
@@ -31,7 +32,7 @@ export class EmailTemplatesService {
       body: template.body,
       dateFormat: template.dateFormat,
       type: template.type,
-      tagId: template.tagId,
+      tagIds: template.tagIds.filter((id) => liveTagIds.has(id)),
       billingDay: template.billingDay,
       sampleEmail: template.sampleEmail,
     }));
@@ -61,8 +62,8 @@ export class EmailTemplatesService {
       throw new AppError('Billing day must be a whole number from 1 to 31', 400);
     }
 
-    const tagId = input.tagId ?? null;
-    if (tagId !== null && (await this.tags.countForUser(userId, [tagId])) !== 1) throw new AppError('Tag not found', 404);
+    const tagIds = [...new Set(input.tagIds ?? [])];
+    if (tagIds.length > 0 && (await this.tags.countForUser(userId, tagIds)) !== tagIds.length) throw new AppError('Tag not found', 404);
 
     const existing = id ? await this.templates.findOneForUser(userId, id) : null;
     if (id && existing?.watcherId !== watcherId) throw new AppError('Template not found', 404);
@@ -72,7 +73,7 @@ export class EmailTemplatesService {
     template.body = input.body.trim();
     template.dateFormat = input.dateFormat;
     template.type = type;
-    template.tagId = tagId;
+    template.tagIds = tagIds;
     template.billingDay = billingDay;
     template.sampleEmail = input.sampleEmail?.trim() || null;
 
@@ -86,7 +87,7 @@ export class EmailTemplatesService {
       body: template.body,
       dateFormat: template.dateFormat,
       type: template.type,
-      tagId: template.tagId,
+      tagIds: template.tagIds,
       billingDay: template.billingDay,
       sampleEmail: template.sampleEmail,
     };
