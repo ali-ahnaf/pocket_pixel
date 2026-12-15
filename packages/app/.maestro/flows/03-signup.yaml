@@ -13,13 +13,17 @@ appId: com.pocketpixel.app
     timeout: 10000
 - tapOn: Sir Budgetalot
 - inputText: Maestro
+- pressKey: Enter
 - tapOn: hero@guild.com
 - inputText: maestro@example.com
+- pressKey: Enter
 - tapOn: ••••••••
 - inputText: password123
-- hideKeyboard
+- pressKey: Enter
 - tapOn: Begin Adventure
+- runFlow: ../subflows/dismiss-save-password.yaml
 - extendedWaitUntil:
     visible: Recent Drops
     timeout: 15000
-- assertVisible: No drops this month
+- scrollUntilVisible:
+    element: No drops this month

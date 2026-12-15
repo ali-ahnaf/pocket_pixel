@@ -9,9 +9,10 @@ appId: com.pocketpixel.app
     timeout: 10000
 - tapOn: hero@guild.com
 - inputText: maestro@example.com
+- pressKey: Enter
 - tapOn: ••••••••
 - inputText: wrong-password
-- hideKeyboard
+- pressKey: Enter
 - tapOn: Enter the World
 - assertVisible: Invalid credentials
 - assertNotVisible: Recent Drops
