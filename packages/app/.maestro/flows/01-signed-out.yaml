@@ -14,9 +14,12 @@ appId: com.pocketpixel.app
     timeout: 10000
 - scrollUntilVisible:
     element: Sign In
-# The first tap after a scroll is swallowed on iOS, so tap plain text first.
-- tapOn: Already an adventurer?
+# iOS sometimes swallows the first tap after a scroll, so tap again if the screen did not change.
 - tapOn: Sign In
+- waitForAnimationToEnd
+- tapOn:
+    text: Sign In
+    optional: true
 - extendedWaitUntil:
     visible: Player Login
     timeout: 10000

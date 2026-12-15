@@ -9,6 +9,7 @@ appId: com.pocketpixel.app
 - tapOn: e.g. Grocery run
 - inputText: Coffee
 - pressKey: Enter
+- waitForAnimationToEnd
 - tapOn: '0.00'
 - inputText: '12.50'
 # The decimal pad has no Enter key. Tapping plain text in the sheet's scroll area dismisses it.

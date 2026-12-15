@@ -1,0 +1,10 @@
+# Debug builds show a LogBox toast at the bottom, and while it is up Maestro cannot see sheets opened on top of the app.
+# Tap its close button (bottom right) when it shows. Release builds have no toast.
+appId: com.pocketpixel.app
+---
+- runFlow:
+    when:
+      visible: .*Open debugger.*
+    commands:
+      - tapOn:
+          point: 92%,92%

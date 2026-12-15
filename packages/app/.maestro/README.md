@@ -18,7 +18,7 @@ packages/app/.maestro/run.sh
 packages/app/.maestro/run.sh flows/04-log-expense.yaml
 ```
 
-Flows run in the order set in `flows/config.yaml` on one install: 01 and 02 start from a clean state, 03 creates `maestro@example.com`, and 04 to 07 reuse that account. Running 04 to 07 alone needs 03 to have run first.
+Flows run in the order set in `flows/config.yaml` on one install: 01 and 02 start from a clean state, 03 creates `maestro@example.com`, and 04 and 05 reuse that account. Running 04 or 05 alone needs 03 to have run first.
 
 ## Test data
 
@@ -29,4 +29,4 @@ Flows run in the order set in `flows/config.yaml` on one install: 01 and 02 star
 
 This is a test-only account. Do not reuse this password anywhere real.
 
-On iOS, `hideKeyboard` taps the screen and can hit a link, so flows tap a heading to dismiss the keyboard. The first tap after a scroll is also swallowed, so flow 01 taps plain text before the link.
+iOS notes: `hideKeyboard` taps the screen and can hit a link, so flows press Enter to dismiss the keyboard (the decimal pad has no Enter key, so flow 04 taps plain text in the sheet instead). The first tap after a scroll can be swallowed, so flow 01 retries it. In a Debug build, the LogBox toast hides sheets from Maestro, so flow 05 dismisses it first; use a Release build to avoid this.
