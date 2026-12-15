@@ -1,0 +1,14 @@
+# Flows share one app install and run in this order: 03 creates the account, the rest reuse it.
+# 07 signs out, so it stays last.
+flows:
+  - '*'
+executionOrder:
+  continueOnFailure: false
+  flowsOrder:
+    - 01-signed-out
+    - 02-signup-validation
+    - 03-signup
+    - 04-log-expense
+    - 05-edit-and-delete
+    - 06-tabs
+    - 07-sign-out-and-in

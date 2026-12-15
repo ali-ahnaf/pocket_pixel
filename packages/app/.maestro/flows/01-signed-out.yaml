@@ -1,0 +1,20 @@
+# A fresh install shows the sign-in screen and can switch to sign-up and back.
+appId: com.pocketpixel.app
+---
+- launchApp:
+    clearState: true
+    clearKeychain: true
+- extendedWaitUntil:
+    visible: Player Login
+    timeout: 15000
+- assertNotVisible: Recent Drops
+- tapOn: Create Account
+- extendedWaitUntil:
+    visible: Create Hero
+    timeout: 10000
+- scrollUntilVisible:
+    element: Sign In
+- tapOn: Sign In
+- extendedWaitUntil:
+    visible: Player Login
+    timeout: 10000

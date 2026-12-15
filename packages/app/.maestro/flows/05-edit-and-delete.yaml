@@ -1,0 +1,23 @@
+# Renames the expense that 04 logged, then deletes it.
+appId: com.pocketpixel.app
+---
+- runFlow: ../subflows/launch.yaml
+- tapOn: Edit Coffee
+- extendedWaitUntil:
+    visible: Edit Transaction
+    timeout: 10000
+- tapOn: Title
+- eraseText: 20
+- inputText: Latte
+- hideKeyboard
+- tapOn: SAVE CHANGES
+- extendedWaitUntil:
+    visible: Edit Latte
+    timeout: 10000
+- assertNotVisible: Edit Coffee
+- tapOn: Edit Latte
+- tapOn: DELETE TRANSACTION
+- tapOn: CONFIRM
+- extendedWaitUntil:
+    visible: No drops this month
+    timeout: 10000
