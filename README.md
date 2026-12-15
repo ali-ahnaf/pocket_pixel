@@ -5,6 +5,9 @@
 **Level up your finances. Track every coin, quest every habit.**
 
 [![CI/CD](https://github.com/ali-ahnaf/pocket_pixel/actions/workflows/ci-cd.yml/badge.svg)](https://github.com/ali-ahnaf/pocket_pixel/actions/workflows/ci-cd.yml)
+[![Build provenance](https://img.shields.io/badge/build-attested-brightgreen)](https://github.com/ali-ahnaf/pocket_pixel/attestations)
+[![CodeQL](https://github.com/ali-ahnaf/pocket_pixel/actions/workflows/codeql.yml/badge.svg)](https://github.com/ali-ahnaf/pocket_pixel/actions/workflows/codeql.yml)
+[![Dependabot](https://img.shields.io/badge/Dependabot-enabled-025e8c?logo=dependabot)](https://github.com/ali-ahnaf/pocket_pixel/network/updates)
 [![MIT License](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
 [![TypeScript](https://img.shields.io/badge/TypeScript-5.0-3178c6?logo=typescript&logoColor=white)](https://www.typescriptlang.org/)
 [![Expo](https://img.shields.io/badge/Expo-React%20Native-000020?logo=expo)](https://expo.dev/)
@@ -49,6 +52,18 @@ Both use the same pipeline. A template you write from a real alert, with placeho
 Pocket Pixel is an offline-first mobile app. All data lives in SQLite on the device and there is no server. Gmail import and AI parsing run on the device with your own Google sign-in and your own OpenRouter key.
 
 See [`packages/app/README.md`](packages/app/README.md) for the Gmail setup.
+
+### Installing the Android app
+
+Download the APK from the [releases page](https://github.com/ali-ahnaf/pocket_pixel/releases). Pocket Pixel is not on Google Play, so Android shows a few security warnings during install. They appear for every app installed this way and don't mean the app is harmful.
+
+- **Install unknown apps.** Android asks you to allow your browser or file manager to install apps from outside the Play Store. Allow it for the install, and turn it off again afterwards if you like.
+- **Play Protect warning.** Google Play Protect may say the app is unrecognized or ask to scan it. Google has never seen this app or its signing key, which is all the warning says. Choose "Install anyway" or "More details" and then "Install anyway".
+- **SMS permission.** SMS auto parsing needs the `READ_SMS` permission. On Android 13 and newer, an app installed outside the Play Store can't be granted it right away. Open Settings > Apps > Pocket Pixel, tap the three-dot menu, choose "Allow restricted settings", then grant the SMS permission. Menu names differ a little between phone makers.
+
+Pocket Pixel only reads SMS. It cannot send or receive texts. Reading happens on the device, and a message leaves the phone only when a template doesn't match it and you open it in the review queue, where it goes to OpenRouter with your own key. You can skip the SMS permission and use the app without that feature.
+
+The source is in this repository, and the release APK is built from it by [`ci-cd.yml`](.github/workflows/ci-cd.yml). Google Play only allows `READ_SMS` for apps whose main job is handling SMS, which is why the app is distributed this way. Updates are manual: download the new APK and install it over the old one.
 
 ---
 
