@@ -6,6 +6,9 @@
 .env
 .env.production
 .env.local
-**/*.sqlite
 **/tsconfig.tsbuildinfo
 **/settings.local.json
+!docs/demo/out
+docs/demo/out/audio/
+__pycache__
+.DS_Store

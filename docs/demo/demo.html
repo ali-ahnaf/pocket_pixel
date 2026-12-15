@@ -151,6 +151,104 @@ const screens = {
         ? `<div class="bubble u">Where is my gold going?</div><div class="bubble w ans"><span class="who">Aldric the Wise</span><span>Behold! The Other guild drinks the most gold (⛁ 1,366), then Rent (⛁ 1,250) and Groceries (⛁ 890). Tame the Other guild first, and thy coffers shall thank thee.</span></div>`
         : `<div style="gap:8px"><div class="chip">✦ Where is my gold going?</div><div class="chip">Am I on track this month?</div><div class="chip">How can I save more coin?</div></div>`) +
       `<div class="input ph">Ask the wizard...</div>`),
+  'debts-list': () => frame('../mock-screens/debts.html'),
+  'debts-scrolled': () => frame('../mock-screens/debts-scrolled.html'),
+  'debts-new': () =>
+    frame('../mock-screens/debts.html') +
+    sheet(
+      '+ New Due',
+      field('Name', 'Lunch loan to Tom', 'e.g. Rent, Loan Repayment') +
+        `<div><span class="label">Amount</span><div class="amt-box"><span class="c">⛁</span><span class="v">40.00</span></div></div>` +
+        `<div><span class="label">Type</span><div class="tgl">${btn('↘', 'ghost', 'sm')}${btn('↗', 'primary', 'sm')}</div></div>` +
+        `<div><span class="label">Due date</span><div class="input" style="width:100%">20/12/2026</div></div>` +
+        field('Notes', 'Pays back on payday', '') +
+        btn('Save Due'),
+    ),
+  'debts-apply': () =>
+    frame('../mock-screens/debts.html') +
+    sheet(
+      '✔ Apply Due',
+      `<span class="hint">Confirm will create an income of <b style="color:#e5e1e5">⛁ 150.00</b> for <b style="color:#e5e1e5">Lent to Rafi</b> in the current month and remove the due.</span>` +
+        `<div><span class="label">Vault</span><div class="dd"><span>Main Stash</span><span>▾</span></div></div>` +
+        `<div style="flex-direction:row;align-items:center;gap:12px"><div style="width:24px;height:24px;flex:none;border:4.23px solid #000;background:#0e0e10"></div><span class="hint" style="flex:1 1 0">Skip transaction: clear the due without creating an income.</span></div>` +
+        `<div class="tgl">${btn('✔ Confirm', 'primary', 'md')}${btn('Cancel', 'ghost', 'md')}</div>`,
+    ),
+  // The stats mock, scrolled to step.top (px) so the card under discussion is on screen.
+  'analytics-stats': (s) => `<iframe id="bg" src="../mock-screens/stats.html" onload="this.contentDocument.querySelector('.scrollarea').scrollTop=${s.top || 0}"></iframe>`,
+  // The period picker bottom sheet (ALL TIME, year switcher, month grid) over the stats mock.
+  'analytics-period': () => {
+    const cell = (label, on, extra = '') =>
+      `<div style="align-items:center;justify-content:center;min-height:44px;border:2.11px solid #000;background:${on ? '#a5d655' : '#201f22'};color:${on ? '#223600' : '#e5e1e5'};font:400 14.8px 'Inter',sans-serif;${extra}"><span>${label}</span></div>`;
+    const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+    return (
+      screens.stats() +
+      `<div class="scrim"></div><div class="sheet" style="padding-top:14px;gap:12px;padding-left:25px;padding-right:25px">` +
+      `<div style="align-self:center;width:36px;height:4px;background:#8d937f"></div>` +
+      cell('ALL TIME', false, `font:700 12.69px 'JetBrains Mono',monospace;`) +
+      `<div style="flex-direction:row;align-items:center;justify-content:space-between;background:#1c1b1d;border:2.11px solid #000;padding:4px"><span style="width:36px;text-align:center;font:700 16px 'JetBrains Mono',monospace">◀</span><span style="font:800 18px 'Anybody',sans-serif">2026</span><span style="width:36px;text-align:center;font:700 16px 'JetBrains Mono',monospace">▶</span></div>` +
+      `<div class="pp-grid" style="flex-direction:row;flex-wrap:wrap;gap:8px">${months.map((m) => `<div style="width:31%;display:flex;flex-direction:column">${cell(m, m === 'Nov')}</div>`).join('')}</div>` +
+      `</div>`
+    );
+  },
+  'profile-top': () => frame('../mock-screens/profile.html'),
+  'profile-vaults': () => frame('../mock-screens/profile-vaults.html'),
+  'profile-quests': () => frame('../mock-screens/profile-quests.html'),
+  'profile-tags': () => frame('../mock-screens/profile-tags.html'),
+  'profile-vault-sheet': () =>
+    screens['profile-vaults']() +
+    sheet(
+      '+ Create New Vault',
+      field('Name', 'Secret Stash') +
+        `<div><span class="label">Colour and icon</span><div style="flex-direction:row;gap:8px">${['#3b82f6', '#22c55e', '#ef4444', '#f59e0b', '#06b6d4'].map((c, i) => `<div style="width:30px;height:30px;border:${i === 1 ? '4.23px solid #fff' : '4.23px solid #000'};background:${c}"></div>`).join('')}</div></div>` +
+        field('Monthly budget (optional)', '500') +
+        field('Description', 'Savings for rainy days') +
+        btn('Create Record'),
+    ),
+  'profile-quest-sheet': () =>
+    screens['profile-quests']() +
+    sheet(
+      '+ Add Recurring Quest',
+      field('Name', 'Gym membership') +
+        `<div style="flex-direction:row;gap:10px"><div style="flex:1 1 0"><span class="label">Amount</span><div class="input"><span>⛁ 35.00</span></div></div><div style="flex:1 1 0"><span class="label">Type</span><div class="tgl">${btn('Expense', 'primary', 'sm')}${btn('Income', 'ghost', 'sm')}</div></div></div>` +
+        `<div><span class="label">Tags</span><div class="tags"><span class="on">Fitness</span><span class="on">Health</span></div></div>` +
+        `<div style="flex-direction:row;gap:10px"><div style="flex:1 1 0"><span class="label">Start date</span><div class="dd"><span>2026-12-01</span></div></div><div style="flex:1 1 0"><span class="label">End date</span><div class="dd"><span>2027-12-01</span></div></div></div>` +
+        `<div style="flex-direction:row;gap:10px"><div style="flex:1 1 0"><span class="label">Source vault</span><div class="dd"><span>Main Stash</span><span>▾</span></div></div><div class="qint" style="flex:1 1 0"><span class="label">Interval</span><div class="dd"><span>Monthly</span><span>▾</span></div></div></div>` +
+        btn('Create Record'),
+    ),
+  'profile-tag-sheet': () =>
+    screens['profile-tags']() +
+    sheet(
+      '+ Create New Tag',
+      field('Name', 'Pets') +
+        `<div><span class="label">Colour and icon</span><div style="flex-direction:row;gap:8px">${['#3b82f6', '#22c55e', '#ef4444', '#f59e0b', '#06b6d4'].map((c, i) => `<div style="width:30px;height:30px;border:${i === 3 ? '4.23px solid #fff' : '4.23px solid #000'};background:${c}"></div>`).join('')}</div></div>` +
+        btn('Create Tag'),
+    ),
+  'adventures-menu': () => frame('../mock-screens/adventures-menu.html'),
+  'adventures-list': () => frame('../mock-screens/adventures-list.html'),
+  'adventures-chest': () => frame('../mock-screens/adventures-detail.html'),
+  'adventures-items': () => frame('../mock-screens/adventures-detail.html#300'),
+  'adventures-form': (s) =>
+    frame('../mock-screens/adventures-list.html') +
+    sheet(
+      '+ Chart a new quest',
+      `<div class="adv-top" style="gap:14px">${field('Name', 'Misty Peaks')}` +
+        `<div style="width:100%"><span class="label">Flavor text</span><div class="input" style="width:100%;min-height:101px;justify-content:flex-start">A journey into the misty peaks. Pack wisely, adventurer.</div></div></div>` +
+        `<div class="adv-money" style="gap:14px"><div><span class="label">Quest Chest</span><div class="amt-box"><span class="c">⛁</span><span class="v ${s.filled ? '' : 'ph'}" style="${s.filled ? '' : 'color:#8d937f'}">${s.filled ? '500.00' : '0.00'}</span></div></div>` +
+        `<div><span class="label">Start date</span><div class="dd ${s.filled ? '' : 'ph'}"><span>${s.filled ? '01/01/2027' : 'DD/MM/YYYY'}</span><span>▦</span></div></div>` +
+        `<div><span class="label">End date</span><div class="dd ${s.filled ? '' : 'ph'}"><span>${s.filled ? '08/01/2027' : 'DD/MM/YYYY'}</span><span>▦</span></div></div></div>` +
+        btn('Save Adventure'),
+    ),
+  'adventures-bought': () =>
+    frame('../mock-screens/adventures-detail.html#420') +
+    sheet(
+      '✔ Mark Bought',
+      `<span style="font:700 16.91px 'Inter',sans-serif">Tent</span>` +
+        `<div class="adv-cost"><span class="label">Actual cost</span><div class="amt-box"><span class="c">⛁</span><span class="v">150.00</span></div></div>` +
+        btn('Mark Bought'),
+    ),
+  'table-menu': () => frame('../mock-screens/table-menu.html'),
+  // x and y are the horizontal scroll of the table and the vertical scroll of the page (see table-view.html).
+  'table-view': (s) => frame(`../mock-screens/table-view.html?x=${s.x ?? 0}&y=${s.y ?? 0}`),
 };
 
 const [sceneId, idx] = location.hash.slice(1).split('/');
