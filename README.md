@@ -7,8 +7,7 @@
 [![CI/CD](https://github.com/ali-ahnaf/pocket_pixel/actions/workflows/ci-cd.yml/badge.svg)](https://github.com/ali-ahnaf/pocket_pixel/actions/workflows/ci-cd.yml)
 [![MIT License](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
 [![TypeScript](https://img.shields.io/badge/TypeScript-5.0-3178c6?logo=typescript&logoColor=white)](https://www.typescriptlang.org/)
-[![Next.js](https://img.shields.io/badge/Next.js-14-black?logo=next.js)](https://nextjs.org/)
-[![Express](https://img.shields.io/badge/Express-4.18-grey?logo=express)](https://expressjs.com/)
+[![Expo](https://img.shields.io/badge/Expo-React%20Native-000020?logo=expo)](https://expo.dev/)
 [![SQLite](https://img.shields.io/badge/SQLite-TypeORM-003b57?logo=sqlite&logoColor=white)](https://typeorm.io/)
 [![PRs Welcome](https://img.shields.io/badge/PRs-welcome-brightgreen.svg)](CONTRIBUTING.md)
 [![Stars](https://img.shields.io/github/stars/ali-ahnaf/pocket_pixel?style=social)](https://github.com/ali-ahnaf/pocket_pixel)
@@ -27,19 +26,56 @@ Pocket Pixel is a **gamified personal finance tracker** built for people who wan
 - **Analytics** — monthly and yearly breakdowns, tag-based insights
 - **Profiles** — pick your avatar and make it your own
 - **Transaction auto-import** — watch a Gmail label (bank/card alerts) and turn matching emails into transactions automatically, no manual entry
-- **AI-Assisted Parsing** — a review queue for emails that need a closer look; parsed client-side in your browser using your own OpenRouter API key
+- **AI-Assisted Parsing** — a review queue for emails that need a closer look; parsed on your device using your own OpenRouter API key
 - **Wizard Assistant** — an in-character chat guide that reads your vaults/transactions and gives spending advice, also powered by your own AI key
-- **Push Notifications** — get pinged when a new pending expense is waiting for review
 
-### 🔐 User-managed, not shared
+### Your data stays on your phone
 
-Pocket Pixel doesn't ship with a shared Google OAuth client or a shared AI API key. Every user connects **their own** Gmail OAuth client and brings **their own** OpenRouter key:
+Pocket Pixel is an offline-first mobile app. All data lives in SQLite on the device and there is no server. Gmail import and AI parsing run on the device with your own Google sign-in and your own OpenRouter key.
 
-- Gmail OAuth credentials are encrypted at rest on the server (AES-256-GCM).
-- The OpenRouter key is encrypted **client-side** (DEK-based, end-to-end) before it ever leaves your browser — the server only ever stores opaque ciphertext and never sees your plaintext key.
-- No email body is parsed or stored server-side. Matching emails are held as a pointer (message id + vault) in a pending queue; the actual parsing happens in your browser with your own key.
+See [`packages/app/README.md`](packages/app/README.md) for the Gmail setup.
 
-See [`documentation/gmail-integration.md`](documentation/gmail-integration.md) for the full setup (GCP project, Pub/Sub, OAuth client, per-user onboarding).
+---
+
+## How to Use
+
+The GIFs below are built from mock screens in [`docs/mock-screens/`](docs/mock-screens/), with sample data. Captions come from Aldric the Wise. To rebuild them, run `node docs/demo/build.mjs` (needs Google Chrome and `ffmpeg`).
+
+### Add an expense
+
+<img src="docs/demo/add-expense.gif" alt="Adding an expense from the home screen" width="340">
+
+1. Tap the green **+** button on the Home tab.
+2. Type what you spent, for example "Spent 24 on groceries at the market", and press SEND. This needs an OpenRouter key (see below).
+3. Or switch on MANUAL ENTRY, fill in the title, amount, vault and tags, and press RECORD.
+
+### Import bank emails from Gmail
+
+<img src="docs/demo/gmail-watcher.gif" alt="Connecting Gmail and adding a listener" width="340">
+
+1. Open Settings, then Gmail Connection, and connect your Google account. Access is read-only.
+2. Under Bank Alert Watch, tap Set Up Automation on the vault that should receive the transactions.
+3. Tap the dashed box, pick the Gmail label that holds your bank alerts, and optionally add a subject filter.
+4. Save the listener. New emails are checked each time you open the app. Matches are recorded, and unclear ones wait in the pending review queue.
+
+### Import bank texts from SMS
+
+<img src="docs/demo/sms-watcher.gif" alt="Allowing SMS access and adding a listener" width="340">
+
+SMS reading only works in the Android build.
+
+1. Open Settings, then SMS Access, and allow SMS access.
+2. Tap Set Up Automation on a vault, then add a trigger.
+3. Enter the sender exactly as your messages app shows it, and optionally a text filter such as `debited`.
+4. Save the listener. Each listener is a small flow: a trigger, a template that reads the text, and the transaction it creates.
+
+### Set up AI and the Wizard
+
+<img src="docs/demo/ai-wizard.gif" alt="Saving an OpenRouter key and chatting with the Wizard" width="340">
+
+1. Open Settings, then OpenRouter AI, paste your OpenRouter API key and press Save Key. The key stays in the phone's secure storage.
+2. Pick a model. AI transaction entry and email parsing now work.
+3. Open the Stats tab and tap the wand to chat with Aldric the Wise about your spending.
 
 ---
 
@@ -48,25 +84,18 @@ See [`documentation/gmail-integration.md`](documentation/gmail-integration.md) f
 ```
 pocket_pixel/
 ├── packages/
-│   ├── api/          # Express REST API + TypeORM entities
+│   ├── app/          # Expo / React Native app
 │   │   └── src/
-│   │       ├── entities/     # User, Expense, Vault, Tag, TransactionTag, VaultGmailWatcher, PendingGmailExpense
-│   │       ├── routes/       # auth, users, transactions, vaults, tags, recurring, analytics,
-│   │       │                 # vault-watchers, pending-expenses, ai-credentials, oauth (Google/Gmail)
-│   │       ├── services/     # gmail.service (watch + webhook), pending-gmail-expense, user-ai-credential,
-│   │       │                 # user-oauth-credential (encrypted Google tokens), ...
-│   │       ├── middleware/   # JWT auth, error handling
-│   │       └── scheduler/   # node-cron recurring job manager + daily Gmail watch renewal
-│   │
-│   ├── ui/           # Next.js frontend
-│   │   └── src/
-│   │       ├── app/          # Dashboard, Profile, Stats, Auth pages
-│   │       ├── components/   # Modals, AppBar, Nav, UI primitives
-│   │       └── lib/          # API clients, helpers, icon mapper
+│   │       ├── app/          # Screens (Expo Router)
+│   │       ├── components/   # Shared UI
+│   │       ├── services/     # Business logic
+│   │       ├── repositories/ # TypeORM data access
+│   │       ├── entities/     # TypeORM entities
+│   │       ├── migrations/   # On-device migrations, run at app start
+│   │       └── tests/        # Jest unit tests
 │   │
 │   └── shared/       # Shared TypeScript types/interfaces
 │
-├── ecosystem.config.js   # PM2 production config
 ├── tsconfig.base.json
 └── package.json          # Workspace root
 ```
@@ -82,124 +111,22 @@ git clone git@github.com:ali-ahnaf/pocket_pixel.git
 cd pocket_pixel
 npm install
 npm run build:shared # builds shared dependencies
-npm run migration:run # creates/updates the .sql file
 ```
-
-### Create .env files
-
-Create `.env` files for both the api and the ui
-
-- Copy `.env.example` to `.env` for both the api and the ui
-- Fill the .env files with the appropriate values (or keep the defaults for local development)
 
 ### Development
 
-Run the API and UI in separate terminals:
-
 ```bash
-# Terminal 1 — API (http://localhost:4000)
-npm run dev:api
-
-# Terminal 2 — UI (http://localhost:3000)
-npm run dev:ui
+npm run dev:app   # Expo dev server
+npm run dev:ios   # build and run on iOS
 ```
+
+Android builds go through EAS (see [`packages/app/README.md`](packages/app/README.md)).
 
 ### Test
 
 ```bash
-# API tests
-npm run test:api
-
-# UI E2E tests
-npm run test:e2e
+npm run test:app
 ```
-
-### Production Build
-
-```bash
-# Build shared → UI → API in order
-npm run build:prod
-
-# run migrations and saves the file in /var/www/pocket_pixel
-npm run migration:run-prod
-
-# Start the server (API serves the compiled UI)
-pm2 start ecosystem.config.js
-# → http://localhost:4000
-```
-
----
-
-## API Reference
-
-All endpoints are prefixed with `/api`. Protected routes require an `Authorization: Bearer <token>` header.
-
----
-
-## Database
-
-SQLite database managed via TypeORM with migrations.
-
-Run migrations:
-
-```bash
-npm run migration:run        # Apply pending migrations
-npm run migration:generate   # Generate migration from entity changes
-npm run migration:revert     # Roll back the last migration
-```
-
----
-
-## Database Backups (Cloudflare R2)
-
-The API can snapshot the SQLite database and upload it to **Cloudflare R2** (an S3-compatible object store) every **12 hours**. It's **off by default** — flip `ENABLE_BACKUP=true` in the API `.env` to turn it on. Backups use SQLite's online backup API, so snapshots stay consistent even while the app is writing.
-
-Each run uploads an object named `pocket_pixel/pocket_pixel-<timestamp>.sqlite` to your bucket.
-
-> **Why R2?** The free tier includes **10 GB storage** and, unlike most clouds, **zero egress fees** — you can pull your backups down for free. That's plenty for a SQLite file.
-
-### 1. Create a Cloudflare account & enable R2
-
-1. Sign up (or log in) at [dash.cloudflare.com](https://dash.cloudflare.com) — the account is free.
-2. In the sidebar open **R2 Object Storage** and click **Enable R2**. Cloudflare asks for a payment method to verify identity, but you are **not charged** while you stay within the free tier limits.
-
-### 2. Create a bucket
-
-1. Go to **R2 → Create bucket**.
-2. Name it (e.g. `pocket-pixel-backups`) and create it. The location hint can stay on **Automatic**.
-3. Remember this name — it's your `R2_BUCKET`.
-
-### 3. Create an API token
-
-1. On the R2 overview page click **Manage R2 API Tokens → Create API Token**.
-2. Permission: **Object Read & Write**.
-3. Scope it to the bucket you just created (recommended), then **Create**.
-4. Copy the **Access Key ID** and **Secret Access Key** — the secret is shown **only once**.
-
-### 4. Find your Account ID
-
-Your **Account ID** is on the R2 overview page (and in the S3 endpoint Cloudflare shows: `https://<ACCOUNT_ID>.r2.cloudflarestorage.com`). Copy it.
-
-### 5. Configure the API `.env`
-
-Add these to `packages/api/.env` (see `packages/api/.env.example`):
-
-```bash
-ENABLE_BACKUP=true
-R2_ACCOUNT_ID=your-account-id
-R2_ACCESS_KEY_ID=your-access-key-id
-R2_SECRET_ACCESS_KEY=your-secret-access-key
-R2_BUCKET=pocket-pixel-backups
-```
-
-Restart the API to pick them up (`pm2 restart ecosystem.config.js` in production, or restart `npm run dev:api` locally). On boot you should see `Database backup scheduled every 12 hours to R2` in the logs. If R2 credentials are missing while `ENABLE_BACKUP=true`, the scheduler logs a warning and stays idle instead of crashing.
-
-### Restoring a backup
-
-1. Download the desired `.sqlite` object from your R2 bucket (Cloudflare dashboard or any S3 client).
-2. Stop the API.
-3. Replace the live database file (`/var/www/pocket_pixel/pocket_pixel.sqlite` in production, or `packages/api/pocket_pixel.sqlite` locally) with the downloaded file.
-4. Start the API again.
 
 ---
 
@@ -211,7 +138,7 @@ Organize your money into custom buckets — think of them as tagged envelopes. E
 
 ### Recurring Quests
 
-Set a transaction to auto-repeat on a schedule (`daily` / `weekly` / `monthly` / `yearly`). The API scheduler restores all active quests on startup using node-cron, so nothing gets missed between restarts.
+Set a transaction to auto-repeat on a schedule (`daily` / `weekly` / `monthly` / `yearly`). Due occurrences are created when the app opens, so nothing gets missed while the app is closed.
 
 ### Analytics
 
@@ -223,16 +150,16 @@ Three views to understand your spending:
 
 ### Gmail Auto-Import & AI Parsing
 
-Connect Gmail, pick a label (e.g. a filter that tags bank alert emails), and point it at a vault. Google pushes new mail to the API via Pub/Sub in real time:
+Connect Gmail, pick a label (e.g. a filter that tags bank alert emails), and point it at a vault. The app reads matching emails on the device:
 
-1. A confident, rule-based match is recorded straight as a transaction.
-2. Anything less certain is enqueued in a **pending review queue** instead — only the Gmail message id, vault, and a guidance hint are stored, never the email body.
-3. You get a **push notification**, open the pending item in the UI, and it's parsed **client-side**, in your browser, using your own OpenRouter API key.
+1. A confident, template-based match is recorded straight as a transaction.
+2. Anything less certain goes to a **pending review queue**.
+3. You open the pending item and it is parsed on the device using your own OpenRouter API key.
 4. Confirm and it becomes a transaction; dismiss and it's cleared from the queue.
 
-The **Wizard Assistant** chat (Settings → AI) uses the same client-side OpenRouter key to answer questions about your spending — nothing is sent to Pocket Pixel's own servers for either feature.
+The **Wizard Assistant** chat (Settings → AI) uses the same OpenRouter key to answer questions about your spending.
 
-Full setup (GCP project, Pub/Sub topic/subscription, OAuth client, per-user onboarding): [`documentation/gmail-integration.md`](documentation/gmail-integration.md).
+Setup: [`packages/app/README.md`](packages/app/README.md).
 
 ---
 
@@ -248,7 +175,7 @@ Contributions are what make open source awesome. All skill levels welcome — wh
    git checkout -b feat/your-feature-name
    ```
 3. **Make** your changes — keep commits focused and descriptive
-4. **Test** your changes locally (both `dev:api` and `dev:ui`)
+4. **Test** your changes locally (`npm run test:app` and `npm run dev:app`)
 5. **Push** your branch and **open a Pull Request**
 
 ### Code Style
