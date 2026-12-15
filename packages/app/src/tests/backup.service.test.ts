@@ -21,6 +21,7 @@ jest.mock('../lib/auth/session-store', () => {
 });
 jest.mock('../lib/gmail/google-auth', () => ({ googleAuth: {} }));
 jest.mock('../lib/gmail/connection-store', () => ({ gmailConnectionStore: {} }));
+jest.mock('../lib/sms/inbox', () => ({ smsInbox: {}, smsCursorStore: {} }));
 
 // Real SQL on both sides: the device DB is in memory, the backup is a file built from the initial schema,
 // so it also checks that a backup without the newer Gmail tables still restores.

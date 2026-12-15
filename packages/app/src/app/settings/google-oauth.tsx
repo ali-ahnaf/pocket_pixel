@@ -114,7 +114,7 @@ export default function GoogleOAuthSettingsScreen() {
             </View>
 
             <Text style={settingsStyles.hint}>
-              Attach one or more Gmail listeners to a vault. AI reads each matching email and fills in the transaction (amount, title, type and tags) automatically.
+              Attach one or more Gmail listeners to a vault. Add email templates to a listener to log matching emails on this device, instantly. AI can read the emails no template matches.
             </Text>
 
             <StatusNote label="Checks for new mail each time you open the app" />
@@ -126,7 +126,7 @@ export default function GoogleOAuthSettingsScreen() {
             ) : (
               <View style={styles.cards}>
                 {vaults.map((vault) => (
-                  <VaultWatcherCard key={vault.id} vault={vault} watchers={watchers.filter((w) => w.vaultId === vault.id)} labels={labels} tags={tags} onChanged={reload} onError={setError} />
+                  <VaultWatcherCard key={vault.id} vault={vault} watchers={watchers.filter((w) => w.vaultId === vault.id)} labels={labels} />
                 ))}
               </View>
             )}

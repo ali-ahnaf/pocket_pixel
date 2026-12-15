@@ -4,9 +4,16 @@
  * turned into a transaction by an AI extractor (not a user-supplied script).
  * Replaces the old hardcoded bank parsers and, later, the `node:vm` script path.
  */
+/** Where a listener's alerts come from. SMS listeners exist only in the Android app. */
+export type WatcherSource = 'gmail' | 'sms';
+
 export interface VaultGmailWatcherDto {
   /** Watcher row id; a vault may hold several watchers. Mobile app only. */
   id?: string;
+  /** Absent = `gmail`. Mobile app only. */
+  source?: WatcherSource;
+  /** Sender address an SMS listener matches (case-insensitive). `null` for Gmail listeners. Mobile app only. */
+  smsSender?: string | null;
   vaultId: string;
   vaultName: string;
   gmailLabelId: string;
@@ -31,6 +38,11 @@ export interface VaultGmailWatcherDto {
 
 /** Upsert payload for a vault's watcher. The vault id rides in the route path. */
 export interface SetVaultGmailWatcherInput {
+  /** Absent = `gmail`. Mobile app only. */
+  source?: WatcherSource;
+  /** Required for SMS listeners. Mobile app only. */
+  smsSender?: string;
+  /** Empty for SMS listeners. */
   gmailLabelId: string;
   gmailLabelName?: string;
   /** Optional case-insensitive subject substring; omit/empty for a catch-all. */

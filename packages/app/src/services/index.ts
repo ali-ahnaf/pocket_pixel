@@ -15,6 +15,8 @@ import { PendingGmailExpenseService } from './pending-gmail-expense.service';
 import { BackupService } from './backup.service';
 import { MonthlyRecapService } from './monthly-recap.service';
 import { AdventuresService } from './adventures.service';
+import { EmailTemplatesService } from './email-templates.service';
+import { SmsService } from './sms.service';
 
 export const logger = new Logger();
 export const transactionsService = new TransactionsService();
@@ -30,7 +32,9 @@ export const adventuresService = new AdventuresService();
 export const aiService = new AiService();
 export const authService = new AuthService();
 export const gmailService = new GmailService();
+export const smsService = new SmsService();
 export const vaultWatchersService = new VaultWatchersService();
+export const emailTemplatesService = new EmailTemplatesService();
 // Built last: its defaults read gmailService, aiService and transactionsService above.
 export const pendingGmailExpenseService = new PendingGmailExpenseService();
 export const backupService = new BackupService();
@@ -55,4 +59,6 @@ export {
   BackupService,
   MonthlyRecapService,
   AdventuresService,
+  EmailTemplatesService,
+  SmsService,
 };

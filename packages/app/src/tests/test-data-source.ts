@@ -11,6 +11,7 @@ import { VaultGmailWatcher } from '../entities/VaultGmailWatcher.entity';
 import { PendingGmailExpense } from '../entities/PendingGmailExpense.entity';
 import { Adventure } from '../entities/Adventure.entity';
 import { AdventureItem } from '../entities/AdventureItem.entity';
+import { EmailTemplate } from '../entities/EmailTemplate.entity';
 import { InitialSchema1791849600000 } from '../migrations/1791849600000-InitialSchema';
 import { AddGmailWatchers1791936000000 } from '../migrations/1791936000000-AddGmailWatchers';
 import { AddWatcherTransactionDay1792022400000 } from '../migrations/1792022400000-AddWatcherTransactionDay';
@@ -22,12 +23,15 @@ import { AddAdventures1792454400000 } from '../migrations/1792454400000-AddAdven
 import { AddTransferFlag1792540800000 } from '../migrations/1792540800000-AddTransferFlag';
 import { AddPendingReceivedAt1792627200000 } from '../migrations/1792627200000-AddPendingReceivedAt';
 import { DropWatcherTagKeywords1792713600000 } from '../migrations/1792713600000-DropWatcherTagKeywords';
+import { AddEmailTemplates1792800000000 } from '../migrations/1792800000000-AddEmailTemplates';
+import { AddSmsListeners1792886400000 } from '../migrations/1792886400000-AddSmsListeners';
+import { AddEmailTemplateType1792972800000 } from '../migrations/1792972800000-AddEmailTemplateType';
 
 // Stands in for src/db/data-source.ts under Jest (see moduleNameMapper). Each test file gets its own in-memory DB.
 export const AppDataSource = new DataSource({
   type: 'better-sqlite3',
   database: ':memory:',
-  entities: [User, Expense, Vault, Tag, TransactionTag, RecurringOccurrenceSkip, Debt, UserPreference, VaultGmailWatcher, PendingGmailExpense, Adventure, AdventureItem],
+  entities: [User, Expense, Vault, Tag, TransactionTag, RecurringOccurrenceSkip, Debt, UserPreference, VaultGmailWatcher, PendingGmailExpense, Adventure, AdventureItem, EmailTemplate],
   migrations: [
     InitialSchema1791849600000,
     AddGmailWatchers1791936000000,
@@ -40,6 +44,9 @@ export const AppDataSource = new DataSource({
     AddTransferFlag1792540800000,
     AddPendingReceivedAt1792627200000,
     DropWatcherTagKeywords1792713600000,
+    AddEmailTemplates1792800000000,
+    AddSmsListeners1792886400000,
+    AddEmailTemplateType1792972800000,
   ],
   migrationsRun: true,
   synchronize: false,

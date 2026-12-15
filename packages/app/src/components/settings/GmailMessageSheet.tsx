@@ -29,7 +29,7 @@ const errorMessage = (err: unknown): string => (err instanceof Error ? err.messa
 // the pending queue, so an email can be parsed again after it was parsed or dismissed.
 export function GmailMessageSheet({ gmailMessageId, labelId, onParsedForReview, onClose }: GmailMessageSheetProps) {
   const userId = useLocalUserId();
-  const { requireAiParseApproval } = useDisplaySettings();
+  const { requireAiParseApproval, aiFallbackEnabled } = useDisplaySettings();
   const [email, setEmail] = useState<PendingExpenseEmailDto | null>(null);
   const [emailError, setEmailError] = useState<string | null>(null);
   const [parsing, setParsing] = useState(false);
@@ -99,7 +99,7 @@ export function GmailMessageSheet({ gmailMessageId, labelId, onParsedForReview, 
 
           {unmatched && (
             <View style={styles.errorBox}>
-              <Text style={styles.status}>Not a transaction</Text>
+              <Text style={styles.status}>{aiFallbackEnabled ? 'Not a transaction' : 'No template matches this email. Add one in Gmail settings'}</Text>
             </View>
           )}
 

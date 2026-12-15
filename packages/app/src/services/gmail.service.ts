@@ -3,14 +3,22 @@ import { AppError } from '../errors/app-error';
 import { VaultGmailWatcher } from '../entities/VaultGmailWatcher.entity';
 import { googleAuth, type GoogleAuth } from '../lib/gmail/google-auth';
 import { gmailConnectionStore, type GmailConnectionStore } from '../lib/gmail/connection-store';
-import { readHeader, type GmailMessage } from '../lib/gmail/message';
+import { parseWithTemplates } from '../lib/gmail/email-template';
+import { extractMessageContent, readHeader, type GmailMessage } from '../lib/gmail/message';
+import type { EmailTemplate } from '../entities/EmailTemplate.entity';
+import { EmailTemplatesRepository } from '../repositories/email-templates.repository';
 import { PendingGmailExpenseRepository } from '../repositories/pending-gmail-expense.repository';
+import { TagsRepository } from '../repositories/tags.repository';
 import { VaultGmailWatchersRepository } from '../repositories/vault-gmail-watchers.repository';
-import { pendingGmailExpenseRepository, vaultGmailWatchersRepository } from '../repositories';
-import { logger } from '.';
+import { emailTemplatesRepository, pendingGmailExpenseRepository, tagsRepository, vaultGmailWatchersRepository } from '../repositories';
+import type { TransactionsService } from './transactions.service';
+import { logger, transactionsService } from '.';
 
 export interface GmailSyncResult {
+  /** Emails added to the review queue. */
   readonly enqueued: number;
+  /** Emails a template matched and logged as transactions straight away; they never enter the queue. */
+  readonly logged: number;
   readonly syncedAt: number | null;
 }
 
@@ -52,6 +60,9 @@ export class GmailService {
     private readonly watchers: VaultGmailWatchersRepository = vaultGmailWatchersRepository,
     private readonly pending: PendingGmailExpenseRepository = pendingGmailExpenseRepository,
     private readonly request: typeof fetch = (input, init) => fetch(input, init),
+    private readonly templates: EmailTemplatesRepository = emailTemplatesRepository,
+    private readonly tags: TagsRepository = tagsRepository,
+    private readonly transactions: TransactionsService = transactionsService,
   ) {}
 
   /** Same shape as the web's OAuth status. There is no client id/secret to bring, so `configured` is always true. */
@@ -144,7 +155,7 @@ export class GmailService {
 
   private async runSync(userId: string): Promise<GmailSyncResult> {
     const connection = await this.connections.get(userId);
-    if (!connection || connection.reconnectRequired) return { enqueued: 0, syncedAt: connection?.syncedAt ?? null };
+    if (!connection || connection.reconnectRequired) return { enqueued: 0, logged: 0, syncedAt: connection?.syncedAt ?? null };
 
     const startedAt = Date.now();
     const watchers = await this.watchers.findManyForUser(userId);
@@ -153,7 +164,7 @@ export class GmailService {
     // (or one with nothing to watch) just sets the baseline.
     if (watchers.length === 0 || connection.syncedAt === null) {
       await this.connections.set(userId, { ...connection, syncedAt: startedAt });
-      return { enqueued: 0, syncedAt: startedAt };
+      return { enqueued: 0, logged: 0, syncedAt: startedAt };
     }
 
     const afterSeconds = Math.floor((connection.syncedAt - SYNC_OVERLAP_MS) / 1000);
@@ -164,7 +175,12 @@ export class GmailService {
     }
 
     const messages = await Promise.all([...messageIds].map((id) => this.fetchMessage(userId, id, 'metadata')));
+    const templatesByWatcher = new Map<string, EmailTemplate[]>();
+    for (const template of await this.templates.findManyForUser(userId)) {
+      templatesByWatcher.set(template.watcherId, [...(templatesByWatcher.get(template.watcherId) ?? []), template]);
+    }
     let enqueued = 0;
+    let logged = 0;
     for (const message of messages) {
       if (!message) continue;
       const subject = readHeader(message.payload, 'Subject') ?? '';
@@ -177,14 +193,46 @@ export class GmailService {
         subject: subject || null,
         guidanceHint: watcher.guidanceHint,
         transactionDay: watcher.transactionDay,
+        watcherId: watcher.id,
         receivedAt: message.internalDate ? new Date(Number(message.internalDate)).toISOString() : null,
       });
-      if (created) enqueued += 1;
+      if (!created) continue;
+
+      // The row is inserted first: it is the dedupe gate, so the overlap re-read cannot log the same email twice.
+      if (await this.logFromTemplates(userId, watcher, message.id, created.id, templatesByWatcher.get(watcher.id) ?? [])) logged += 1;
+      else enqueued += 1;
     }
 
     await this.connections.set(userId, { ...connection, syncedAt: startedAt });
-    logger.info('Gmail sync finished', { userId, scanned: messageIds.size, enqueued });
-    return { enqueued, syncedAt: startedAt };
+    logger.info('Gmail sync finished', { userId, scanned: messageIds.size, enqueued, logged });
+    return { enqueued, logged, syncedAt: startedAt };
+  }
+
+  /**
+   * Tries the listener's templates on a freshly queued email. On a match it logs the transaction and takes the
+   * item off the queue, so no AI call and no tap are needed. Returns false when there are no templates, none
+   * match, or anything fails (the item then stays queued for review and the sync carries on).
+   */
+  private async logFromTemplates(userId: string, watcher: VaultGmailWatcher, gmailMessageId: string, pendingId: string, templates: EmailTemplate[]): Promise<boolean> {
+    if (templates.length === 0) return false;
+
+    try {
+      const message = await this.fetchMessage(userId, gmailMessageId, 'full');
+      if (!message) return false;
+
+      const tags = await this.tags.findManyForUser(userId);
+      const matched = parseWithTemplates(templates, extractMessageContent(message), new Set(tags.map((tag) => tag.id)));
+      if (!matched) return false;
+
+      const { title, amount, type, date, tagIds } = matched.parsed;
+      await this.transactions.create(userId, { title, amount, type, date, tagIds, vaultId: watcher.vaultId });
+      await this.pending.softDelete(userId, pendingId);
+      logger.info('Logged Gmail email from template', { userId, templateId: matched.template.id });
+      return true;
+    } catch (err) {
+      logger.warn('Template parse failed, email left in the queue', { userId, gmailMessageId, err });
+      return false;
+    }
   }
 
   /** Every message id on `labelId` received after `afterSeconds` (epoch seconds), following all pages. */

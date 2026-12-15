@@ -46,11 +46,13 @@ export default function SettingsScreen() {
     aiTransactionEntryEnabled,
     monthlyRecapDay,
     requireAiParseApproval,
+    aiFallbackEnabled,
     setShowIncome,
     setShowExpense,
     setAiTransactionEntryEnabled,
     setMonthlyRecapDay,
     setRequireAiParseApproval,
+    setAiFallbackEnabled,
   } = useDisplaySettings();
   const [pushSubscribed, setPushSubscribed] = useState(false);
   const userId = useLocalUserId();
@@ -141,6 +143,13 @@ export default function SettingsScreen() {
           icon="Mail"
           checked={requireAiParseApproval}
           onChange={setRequireAiParseApproval}
+        />
+        <SettingToggle
+          label="AI fallback for emails"
+          description="When no email template matches, let AI read the email. Off keeps it on this device and in the queue"
+          icon="Sparkles"
+          checked={aiFallbackEnabled}
+          onChange={setAiFallbackEnabled}
         />
       </Section>
 

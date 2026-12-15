@@ -1,3 +1,4 @@
+import type { WatcherSource } from '@expense-tracker/shared';
 import { Entity, PrimaryGeneratedColumn, Column, Index, ManyToOne, JoinColumn } from 'typeorm';
 import { User } from './User.entity';
 import { Vault } from './Vault.entity';
@@ -29,12 +30,21 @@ export class VaultGmailWatcher extends BaseEntity {
   @Column({ type: 'varchar' })
   vaultId: string;
 
+  @Column({ type: 'varchar', default: 'gmail' })
+  source: WatcherSource;
+
+  /** Empty string for SMS listeners: the column predates them and stays NOT NULL to avoid a table rebuild on device. */
   @Column({ type: 'varchar' })
   gmailLabelId: string;
 
   @Column({ type: 'varchar', nullable: true })
   gmailLabelName: string | null;
 
+  /** Sender address an SMS listener matches, case-insensitive. Null for Gmail listeners. */
+  @Column({ type: 'varchar', nullable: true })
+  smsSender: string | null;
+
+  /** Gmail: the subject must contain this. SMS: the body must contain this. Case-insensitive. */
   @Column({ type: 'varchar', nullable: true })
   subjectFilter: string | null;
 
