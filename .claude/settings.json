@@ -1,11 +1,28 @@
 {
   "permissions": {
-    "allow": [
-      "Bash(git *)",
-      "Bash(npm install *)",
-      "Bash(npx tsc *)",
-      "Bash(npm run *)",
-      "Bash(npx prettier --write *)"
+    "allow": ["Bash(git *)", "Bash(npm install *)", "Bash(npx tsc *)", "Bash(npm run *)", "Bash(npx prettier --write *)"],
+    "ask": [
+      "Bash(git * branch *)",
+      "Bash(git * checkout *)",
+      "Bash(git * clean *)",
+      "Bash(git * commit *)",
+      "Bash(git * push *)",
+      "Bash(git * rebase *)",
+      "Bash(git * reset *)",
+      "Bash(git * restore *)",
+      "Bash(git * stash *)",
+      "Bash(git branch -D:*)",
+      "Bash(git checkout --:*)",
+      "Bash(git checkout -f:*)",
+      "Bash(git checkout .:*)",
+      "Bash(git clean -f:*)",
+      "Bash(git commit:*)",
+      "Bash(git push:*)",
+      "Bash(git rebase:*)",
+      "Bash(git reset --hard:*)",
+      "Bash(git restore:*)",
+      "Bash(git stash clear:*)",
+      "Bash(git stash drop:*)"
     ]
   }
 }
