@@ -1,4 +1,4 @@
-import type { AiExtractResultDto, TagDto } from '@expense-tracker/shared';
+import type { AiExtractResultDto, EmailTemplateDto, TagDto } from '@expense-tracker/shared';
 import { useState } from 'react';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { ms } from 'react-native-size-matters';
@@ -8,9 +8,12 @@ import { Button } from '../Button';
 import { Input } from '../Input';
 import { settingsStyles } from './SettingsWindow';
 import { IconText } from '../IconText';
+import { SheetHeader } from '../SheetHeader';
 import { AiSetupLink } from '../AiSetupLink';
 import { TagChips } from '../home/TagChips';
+import { useDisplaySettings } from '../../hooks/useDisplaySettings';
 import { toAiExtractResult } from '../../lib/ai/gmail-extractor';
+import { parseWithTemplates } from '../../lib/gmail/email-template';
 import { aiService } from '../../services';
 
 export interface TestExtractSheetProps {
@@ -19,11 +22,14 @@ export interface TestExtractSheetProps {
   /** The transaction day currently typed in the watcher editor, or null when blank. */
   transactionDay: number | null;
   tags: TagDto[];
+  /** The listener's email templates, tried before AI just as sync and review do. Empty for a listener not saved yet. */
+  templates: EmailTemplateDto[];
   onClose: () => void;
 }
 
 /** Dry-run preview: paste a sample email and see what the AI extractor would resolve it to. Mount to open. */
-export function TestExtractSheet({ guidanceHint, transactionDay, tags, onClose }: TestExtractSheetProps) {
+export function TestExtractSheet({ guidanceHint, transactionDay, tags, templates, onClose }: TestExtractSheetProps) {
+  const { aiFallbackEnabled } = useDisplaySettings();
   const [from, setFrom] = useState('');
   const [subject, setSubject] = useState('');
   const [emailDate, setEmailDate] = useState('');
@@ -33,6 +39,7 @@ export function TestExtractSheet({ guidanceHint, transactionDay, tags, onClose }
   const [result, setResult] = useState<AiExtractResultDto | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [needsAiSetup, setNeedsAiSetup] = useState(false);
+  const [templateName, setTemplateName] = useState<string | null>(null);
 
   const canTest = bodyText.trim().length > 0;
 
@@ -42,8 +49,20 @@ export function TestExtractSheet({ guidanceHint, transactionDay, tags, onClose }
     setError(null);
     setResult(null);
     setNeedsAiSetup(false);
+    setTemplateName(null);
     try {
-      const outcome = await aiService.extractTransactionFromEmail({ from, subject, bodyText, emailDate: emailDate.trim() || null }, tags, guidanceHint.trim() || null, transactionDay);
+      const sample = { from, subject, bodyText, emailDate: emailDate.trim() || null };
+      const fromTemplate = parseWithTemplates(templates, sample, new Set(tags.map((tag) => tag.id)));
+      if (fromTemplate) {
+        setTemplateName(fromTemplate.template.name);
+        setResult(toAiExtractResult(fromTemplate.parsed));
+        return;
+      }
+      if (!aiFallbackEnabled) {
+        setResult({ matched: false });
+        return;
+      }
+      const outcome = await aiService.extractTransactionFromEmail(sample, tags, guidanceHint.trim() || null, transactionDay);
       if (outcome.status === 'needs-ai-setup') {
         setNeedsAiSetup(true);
         setError(outcome.message);
@@ -61,15 +80,12 @@ export function TestExtractSheet({ guidanceHint, transactionDay, tags, onClose }
     <BottomSheetModal onClose={onClose}>
       {(close) => (
         <>
-          <View style={styles.header}>
-            <IconText icon="FlaskConical" iconSize={20} accessibilityRole="header" style={styles.title}>
-              Test On Sample Email
-            </IconText>
-            <Button label="Close" icon="X" variant="ghost" size="sm" onPress={close} />
-          </View>
+          <SheetHeader title="Test On Sample Email" icon="FlaskConical" onClose={close} />
 
           <ScrollView style={styles.body} contentContainerStyle={styles.bodyContent} keyboardShouldPersistTaps="handled">
-            <Text style={settingsStyles.hint}>Paste a sample email below to preview what the AI would extract, without saving anything.</Text>
+            <Text style={settingsStyles.hint}>
+              Paste a sample email below to preview what this listener would extract, without saving anything. Templates are tried first, then AI when it is turned on.
+            </Text>
             <Input label="From (optional)" value={from} onChangeText={setFrom} placeholder="alerts@bank.com" autoCapitalize="none" keyboardType="email-address" />
             <Input label="Subject (optional)" value={subject} onChangeText={setSubject} placeholder="Debit Alert" />
             <Input label="Email date (optional, defaults to today)" value={emailDate} onChangeText={setEmailDate} placeholder="YYYY-MM-DD" keyboardType="numbers-and-punctuation" />
@@ -97,7 +113,7 @@ export function TestExtractSheet({ guidanceHint, transactionDay, tags, onClose }
                 {result.matched ? (
                   <>
                     <IconText icon="Check" style={styles.matched}>
-                      Matched a transaction
+                      {templateName ? `Matched template: ${templateName}` : 'Matched a transaction'}
                     </IconText>
                     {[
                       ['Title', result.title],
@@ -114,7 +130,7 @@ export function TestExtractSheet({ guidanceHint, transactionDay, tags, onClose }
                   </>
                 ) : (
                   <IconText icon="X" style={styles.unmatched}>
-                    Not a transaction. This email would be skipped
+                    {aiFallbackEnabled ? 'Not a transaction. This email would be skipped' : 'No template matches. This email would stay in the queue'}
                   </IconText>
                 )}
               </View>
@@ -129,8 +145,6 @@ export function TestExtractSheet({ guidanceHint, transactionDay, tags, onClose }
 }
 
 const styles = StyleSheet.create({
-  header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: ms(space[3]) },
-  title: { flex: 1, fontFamily: font.heading, fontSize: ms(text.headlineMd.fontSize), lineHeight: ms(text.headlineMd.lineHeight), color: color.primary, textTransform: 'uppercase' },
   // Fixed height so the sheet does not change size while it slides in.
   body: { height: ms(380) },
   bodyContent: { gap: ms(space[4]), paddingBottom: ms(space[2]) },

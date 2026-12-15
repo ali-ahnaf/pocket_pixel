@@ -1,3 +1,4 @@
+import type { WatcherSource } from '@expense-tracker/shared';
 import { DataSource, Repository } from 'typeorm';
 import { AppDataSource } from '../db/data-source';
 import { VaultGmailWatcher } from '../entities/VaultGmailWatcher.entity';
@@ -16,8 +17,9 @@ export class VaultGmailWatchersRepository {
     return this.dataSource.getRepository(VaultGmailWatcher);
   }
 
-  findManyForUser(userId: string): Promise<VaultGmailWatcher[]> {
-    return this.repo.find({ where: { userId }, order: { createdAt: 'ASC' } });
+  /** One source's listeners, oldest first. Defaults to Gmail so the Gmail sync never sees SMS listeners. */
+  findManyForUser(userId: string, source: WatcherSource = 'gmail'): Promise<VaultGmailWatcher[]> {
+    return this.repo.find({ where: { userId, source }, order: { createdAt: 'ASC' } });
   }
 
   findOneForUser(userId: string, id: string): Promise<VaultGmailWatcher | null> {

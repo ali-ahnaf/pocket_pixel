@@ -8,10 +8,11 @@ export interface DisplaySettings {
   aiTransactionEntryEnabled: boolean;
   monthlyRecapDay: number | null;
   requireAiParseApproval: boolean;
+  aiFallbackEnabled: boolean;
 }
 
 // Module-level so every mounted hook shares the last-known value, as the web hook does.
-let current: DisplaySettings = { showIncome: false, showExpense: false, aiTransactionEntryEnabled: false, monthlyRecapDay: null, requireAiParseApproval: false };
+let current: DisplaySettings = { showIncome: false, showExpense: false, aiTransactionEntryEnabled: false, monthlyRecapDay: null, requireAiParseApproval: false, aiFallbackEnabled: true };
 let loaded = false;
 const listeners = new Set<() => void>();
 
@@ -29,6 +30,7 @@ export function useDisplaySettings(): DisplaySettings & {
   setAiTransactionEntryEnabled: (value: boolean) => void;
   setMonthlyRecapDay: (value: number | null) => void;
   setRequireAiParseApproval: (value: boolean) => void;
+  setAiFallbackEnabled: (value: boolean) => void;
 } {
   const userId = useLocalUserId();
   const [, rerender] = useState(0);
@@ -45,6 +47,7 @@ export function useDisplaySettings(): DisplaySettings & {
             aiTransactionEntryEnabled: p.aiTransactionEntryEnabled,
             monthlyRecapDay: p.monthlyRecapDay,
             requireAiParseApproval: p.requireAiParseApproval,
+            aiFallbackEnabled: p.aiFallbackEnabled,
           }),
         (err) => logger.error('Load preferences failed', { err }),
       );
@@ -70,5 +73,6 @@ export function useDisplaySettings(): DisplaySettings & {
     setAiTransactionEntryEnabled: useCallback((value: boolean) => persist({ aiTransactionEntryEnabled: value }), [persist]),
     setMonthlyRecapDay: useCallback((value: number | null) => persist({ monthlyRecapDay: value }), [persist]),
     setRequireAiParseApproval: useCallback((value: boolean) => persist({ requireAiParseApproval: value }), [persist]),
+    setAiFallbackEnabled: useCallback((value: boolean) => persist({ aiFallbackEnabled: value }), [persist]),
   };
 }

@@ -4,8 +4,11 @@ import type { PendingGmailExpense } from '../entities/PendingGmailExpense.entity
 import type { VaultGmailWatcher } from '../entities/VaultGmailWatcher.entity';
 import { extractMessageContent } from '../lib/gmail/message';
 import { PendingGmailExpenseRepository } from '../repositories/pending-gmail-expense.repository';
+import { parseWithTemplates } from '../lib/gmail/email-template';
+import { EmailTemplatesRepository } from '../repositories/email-templates.repository';
+import { PreferencesRepository } from '../repositories/preferences.repository';
 import { TagsRepository } from '../repositories/tags.repository';
-import { pendingGmailExpenseRepository, tagsRepository } from '../repositories';
+import { emailTemplatesRepository, pendingGmailExpenseRepository, preferencesRepository, tagsRepository } from '../repositories';
 import type { AiService, EmailExtractOutcome } from './ai.service';
 import type { GmailService } from './gmail.service';
 import type { TransactionsService } from './transactions.service';
@@ -24,27 +27,41 @@ export class PendingGmailExpenseService {
     private readonly gmail: GmailService = gmailService,
     private readonly ai: AiService = aiService,
     private readonly transactions: TransactionsService = transactionsService,
+    private readonly templates: EmailTemplatesRepository = emailTemplatesRepository,
+    private readonly preferences: PreferencesRepository = preferencesRepository,
   ) {}
 
   async list(userId: string): Promise<PendingGmailExpenseDto[]> {
     const rows = await this.pending.findManyForUser(userId);
     return rows.map((row) => ({
       id: row.id,
+      source: row.source,
       gmailMessageId: row.gmailMessageId,
       vaultId: row.vaultId,
       vaultName: row.vault?.name ?? 'Unknown vault',
       subject: row.subject ?? null,
       guidanceHint: row.guidanceHint,
       receivedAt: row.receivedAt ?? row.createdAt.toISOString(),
+      watcherId: row.watcherId,
     }));
   }
 
-  /** Re-fetches the Gmail message body for review. Persists nothing. */
+  /** Re-fetches the Gmail message body for review, or reads a queued SMS from its row. Persists nothing. */
   async getEmail(userId: string, id: string): Promise<PendingExpenseEmailDto> {
     const row = await this.pending.findByIdForUser(userId, id);
     if (!row) throw new AppError('Pending expense not found', 404);
 
+    // An SMS keeps its body in the row, so it needs no network.
+    if (row.source === 'sms') return { from: row.smsSender ?? '', subject: '', bodyText: row.smsBody ?? '', emailDate: row.receivedAt ?? row.createdAt.toISOString() };
     return this.fetchEmail(userId, row.gmailMessageId, 'This email is no longer in Gmail. Dismiss it.');
+  }
+
+  /** True when one of the item's listener templates fits `email`. Same check sync and parse use; persists nothing. */
+  async hasMatchingTemplate(userId: string, id: string, email: PendingExpenseEmailDto): Promise<boolean> {
+    const row = await this.findRow(userId, id);
+    if (!row.watcherId) return false;
+    const [tags, templates] = await Promise.all([this.tags.findManyForUser(userId), this.templates.findManyForWatcher(userId, row.watcherId)]);
+    return parseWithTemplates(templates, email, new Set(tags.map((tag) => tag.id))) !== null;
   }
 
   /** Fetches any Gmail message for display, outside the queue. Persists nothing. */
@@ -70,7 +87,8 @@ export class PendingGmailExpenseService {
    * result can be shown to the user for approval before it is logged.
    */
   async extract(userId: string, id: string, email: PendingExpenseEmailDto): Promise<EmailExtractOutcome> {
-    return this.extractFor(userId, await this.findRow(userId, id), email);
+    const row = await this.findRow(userId, id);
+    return this.extractFor(userId, row, row.watcherId, email);
   }
 
   /**
@@ -80,7 +98,7 @@ export class PendingGmailExpenseService {
    */
   async parse(userId: string, id: string, email: PendingExpenseEmailDto): Promise<EmailExtractOutcome> {
     const row = await this.findRow(userId, id);
-    const outcome = await this.extractFor(userId, row, email);
+    const outcome = await this.extractFor(userId, row, row.watcherId, email);
     if (outcome.status !== 'success') return outcome;
 
     const { title, amount, type, date, tagIds } = outcome.parsed;
@@ -96,7 +114,7 @@ export class PendingGmailExpenseService {
    */
   async parseMessage(userId: string, labelId: string, email: PendingExpenseEmailDto, create: boolean): Promise<{ outcome: EmailExtractOutcome; vaultId: string }> {
     const watcher = await this.gmail.findWatcherForMessage(userId, labelId, email.subject);
-    const outcome = await this.extractFor(userId, watcher, email);
+    const outcome = await this.extractFor(userId, watcher, watcher.id, email);
     if (outcome.status === 'success' && create) {
       const { title, amount, type, date, tagIds } = outcome.parsed;
       await this.transactions.create(userId, { title, amount, type, date, tagIds, vaultId: watcher.vaultId });
@@ -110,8 +128,27 @@ export class PendingGmailExpenseService {
     return row;
   }
 
-  private async extractFor(userId: string, row: Pick<PendingGmailExpense | VaultGmailWatcher, 'guidanceHint' | 'transactionDay'>, email: PendingExpenseEmailDto): Promise<EmailExtractOutcome> {
-    const tags = await this.tags.findManyForUser(userId);
+  /**
+   * Local templates first: the listener's templates are tried in order and a match needs no network. Otherwise the
+   * email goes to AI, unless the user turned the AI fallback off, in which case it stays `unmatched`.
+   * `watcherId` is null for rows queued before templates existed, which skip the template step.
+   */
+  private async extractFor(
+    userId: string,
+    row: Pick<PendingGmailExpense | VaultGmailWatcher, 'guidanceHint' | 'transactionDay'>,
+    watcherId: string | null,
+    email: PendingExpenseEmailDto,
+  ): Promise<EmailExtractOutcome> {
+    const [tags, templates, preference] = await Promise.all([
+      this.tags.findManyForUser(userId),
+      watcherId ? this.templates.findManyForWatcher(userId, watcherId) : [],
+      this.preferences.findByUserId(userId),
+    ]);
+
+    const matched = parseWithTemplates(templates, email, new Set(tags.map((tag) => tag.id)));
+    if (matched) return { status: 'success', parsed: matched.parsed };
+    if (preference && !preference.aiFallbackEnabled) return { status: 'unmatched' };
+
     return this.ai.extractTransactionFromEmail(email, tags, row.guidanceHint, row.transactionDay);
   }
 

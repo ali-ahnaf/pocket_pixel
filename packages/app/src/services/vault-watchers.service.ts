@@ -1,4 +1,4 @@
-import { SetVaultGmailWatcherInput, VaultGmailWatcherDto } from '@expense-tracker/shared';
+import { SetVaultGmailWatcherInput, VaultGmailWatcherDto, WatcherSource } from '@expense-tracker/shared';
 import { AppError } from '../errors/app-error';
 import { VaultGmailWatchersRepository } from '../repositories/vault-gmail-watchers.repository';
 import { VaultsRepository } from '../repositories/vaults.repository';
@@ -18,14 +18,16 @@ export class VaultWatchersService {
   ) {}
 
   /** Lists the user's watchers, joined to their vault names for the settings UI. */
-  async listForUser(userId: string): Promise<VaultGmailWatcherDto[]> {
-    const [watchers, vaults] = await Promise.all([this.watchers.findManyForUser(userId), this.vaults.findManyForUser(userId)]);
+  async listForUser(userId: string, source: WatcherSource = 'gmail'): Promise<VaultGmailWatcherDto[]> {
+    const [watchers, vaults] = await Promise.all([this.watchers.findManyForUser(userId, source), this.vaults.findManyForUser(userId)]);
     const vaultNameById = new Map(vaults.map((vault) => [vault.id, vault.name]));
 
     return watchers.map((watcher) => ({
       id: watcher.id,
       vaultId: watcher.vaultId,
       vaultName: vaultNameById.get(watcher.vaultId) ?? '',
+      source: watcher.source,
+      smsSender: watcher.smsSender,
       gmailLabelId: watcher.gmailLabelId,
       gmailLabelName: watcher.gmailLabelName,
       subjectFilter: watcher.subjectFilter,
@@ -47,20 +49,30 @@ export class VaultWatchersService {
 
     const existing = watcherId ? await this.watchers.findOneForUser(userId, watcherId) : null;
     if (watcherId && existing?.vaultId !== vaultId) throw new AppError('Listener not found', 404);
+
+    // An edit that leaves source or sender out (e.g. the AI node saving only its guidance) keeps the stored ones.
+    const source = input.source ?? existing?.source ?? 'gmail';
+    const smsSender = source === 'sms' ? (input.smsSender ?? existing?.smsSender ?? '').trim() : undefined;
+    if (source === 'sms' && !smsSender) throw new AppError('Enter the SMS sender', 400);
+
     const watcher = existing ?? this.watchers.createEntity({ userId, vaultId });
-    watcher.gmailLabelId = input.gmailLabelId;
-    watcher.gmailLabelName = input.gmailLabelName ?? null;
+    watcher.source = source;
+    watcher.smsSender = smsSender ?? null;
+    watcher.gmailLabelId = source === 'sms' ? '' : input.gmailLabelId;
+    watcher.gmailLabelName = source === 'sms' ? null : (input.gmailLabelName ?? null);
     watcher.subjectFilter = input.subjectFilter?.trim() || null;
     watcher.guidanceHint = input.guidanceHint?.trim() || null;
     watcher.transactionDay = input.transactionDay ?? null;
 
     await this.watchers.save(watcher);
-    logger.info('Saved vault Gmail watcher', { userId, vaultId, watcherId: watcher.id, gmailLabelId: input.gmailLabelId });
+    logger.info('Saved vault watcher', { userId, vaultId, watcherId: watcher.id, source });
 
     return {
       id: watcher.id,
       vaultId,
       vaultName: vault.name,
+      source: watcher.source,
+      smsSender: watcher.smsSender,
       gmailLabelId: watcher.gmailLabelId,
       gmailLabelName: watcher.gmailLabelName,
       subjectFilter: watcher.subjectFilter,

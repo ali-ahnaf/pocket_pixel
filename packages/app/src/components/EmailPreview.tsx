@@ -17,12 +17,15 @@ export function EmailPreview({ email }: EmailPreviewProps) {
           {email.from}
         </Text>
       </View>
-      <View style={styles.metaRow}>
-        <Text style={styles.metaKey}>Subject</Text>
-        <Text style={styles.metaValue} numberOfLines={1}>
-          {email.subject}
-        </Text>
-      </View>
+      {/* An SMS has no subject. */}
+      {email.subject ? (
+        <View style={styles.metaRow}>
+          <Text style={styles.metaKey}>Subject</Text>
+          <Text style={styles.metaValue} numberOfLines={1}>
+            {email.subject}
+          </Text>
+        </View>
+      ) : null}
       <ScrollView style={styles.bodyScroll}>
         <Text style={styles.body} selectable>
           {email.bodyText}

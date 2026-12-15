@@ -2,6 +2,7 @@ import { AppDataSource } from '../db/data-source';
 import { initDatabase } from '../db/init';
 import { Expense } from '../entities/Expense.entity';
 import { Tag } from '../entities/Tag.entity';
+import { TransactionTag } from '../entities/TransactionTag.entity';
 import { User } from '../entities/User.entity';
 import { Vault } from '../entities/Vault.entity';
 import { VaultGmailWatcher } from '../entities/VaultGmailWatcher.entity';
@@ -9,9 +10,19 @@ import { AppError } from '../errors/app-error';
 import type { AiCredentialStore } from '../lib/ai/credential-store';
 import type { GmailConnection, GmailConnectionStore } from '../lib/gmail/connection-store';
 import type { GoogleAuth } from '../lib/gmail/google-auth';
-import { PendingGmailExpenseRepository, TagsRepository, TransactionsRepository, VaultGmailWatchersRepository, VaultsRepository } from '../repositories';
+import {
+  EmailTemplatesRepository,
+  PendingGmailExpenseRepository,
+  PreferencesRepository,
+  TagsRepository,
+  TransactionsRepository,
+  VaultGmailWatchersRepository,
+  VaultsRepository,
+} from '../repositories';
 import { AiService, type OpenRouterClient } from '../services/ai.service';
+import { EmailTemplatesService } from '../services/email-templates.service';
 import { GMAIL_API_BASE, GmailService } from '../services/gmail.service';
+import { PreferencesService } from '../services/preferences.service';
 import { PendingGmailExpenseService } from '../services/pending-gmail-expense.service';
 import { TransactionsService } from '../services/transactions.service';
 import { VaultWatchersService } from '../services/vault-watchers.service';
@@ -52,6 +63,8 @@ describe('Gmail on device', () => {
   let gmail: GmailService;
   let watchers: VaultWatchersService;
   let pending: PendingGmailExpenseService;
+  let templates: EmailTemplatesService;
+  let preferences: PreferencesService;
 
   // A fake Gmail REST API over `mailbox`. messages.list ignores `after:`; the tests assert on the query instead.
   const fakeGmail = async (url: string): Promise<Response> => {
@@ -98,9 +111,16 @@ describe('Gmail on device', () => {
     const watcherRepo = new VaultGmailWatchersRepository();
     const pendingRepo = new PendingGmailExpenseRepository();
 
-    gmail = new GmailService(auth, store, watcherRepo, pendingRepo, request as unknown as typeof fetch);
+    const tagsRepo = new TagsRepository();
+    const templatesRepo = new EmailTemplatesRepository();
+    const preferencesRepo = new PreferencesRepository();
+    const transactions = new TransactionsService(new TransactionsRepository(), new VaultsRepository());
+
+    gmail = new GmailService(auth, store, watcherRepo, pendingRepo, request as unknown as typeof fetch, templatesRepo, tagsRepo, transactions);
     watchers = new VaultWatchersService(watcherRepo, new VaultsRepository());
-    pending = new PendingGmailExpenseService(pendingRepo, new TagsRepository(), gmail, new AiService(aiStore, client), new TransactionsService(new TransactionsRepository(), new VaultsRepository()));
+    pending = new PendingGmailExpenseService(pendingRepo, tagsRepo, gmail, new AiService(aiStore, client), transactions, templatesRepo, preferencesRepo);
+    templates = new EmailTemplatesService(templatesRepo, watcherRepo, tagsRepo);
+    preferences = new PreferencesService(preferencesRepo);
   });
 
   // `upsert` without a watcher id adds a listener, so start every test with none.
@@ -325,5 +345,148 @@ describe('Gmail on device', () => {
 
   it('rejects a watcher on a vault the user does not own', async () => {
     await expect(watchers.upsert(userId, 'missing-vault', { gmailLabelId: 'Label_1' })).rejects.toMatchObject({ constructor: AppError, statusCode: 404 });
+  });
+  describe('email templates', () => {
+    const BODY = 'Spent BDT {amount} at {merchant} on {date}.{any}';
+    const alert = (merchant: string, date = '27/12/2026'): string => `<p>Spent BDT 3,450.00 at ${merchant} on ${date}. If this was not you, call 16123.</p>`;
+
+    // A listener on the debit vault for "purchase" mail with one template (tagged FOOD, billing day 25).
+    const setUpListener = async (billingDay: number | null = 25): Promise<{ watcherId: string }> => {
+      const watcher = await watchers.upsert(userId, debitVault.id, { gmailLabelId: 'Label_1', subjectFilter: 'purchase' });
+      await templates.save(userId, watcher.id ?? '', { name: 'City Bank', body: BODY, dateFormat: 'DMY', tagId: foodTag.id, billingDay });
+      return { watcherId: watcher.id ?? '' };
+    };
+
+    it('logs a matching email on sync with no AI call, and never twice', async () => {
+      await connectAndBaseline();
+      await setUpListener();
+      mailbox = [{ id: 'm-tpl-1', labelIds: ['Label_1'], subject: 'Card purchase', html: alert('DARAZ BD') }];
+
+      const first = await gmail.sync(userId);
+      const second = await gmail.sync(userId);
+
+      expect(first).toMatchObject({ enqueued: 0, logged: 1 });
+      expect(second).toMatchObject({ enqueued: 0, logged: 0 });
+      expect(chat).not.toHaveBeenCalled();
+      expect((await pending.list(userId)).some((item) => item.gmailMessageId === 'm-tpl-1')).toBe(false);
+
+      const created = await AppDataSource.getRepository(Expense).findBy({ userId, title: 'DARAZ BD' });
+      expect(created).toHaveLength(1);
+      // 27 Dec is after the billing day 25, so it books on 25 Jan.
+      expect(created[0]).toMatchObject({ vaultId: debitVault.id, type: 'expense', date: '2027-01-25' });
+      expect(Number(created[0].amount)).toBe(3450);
+      expect((await AppDataSource.getRepository(TransactionTag).findBy({ transactionId: created[0].id })).map((link) => link.tagId)).toEqual([foodTag.id]);
+    });
+
+    it('keeps an email no template matches in the queue', async () => {
+      await connectAndBaseline();
+      await setUpListener();
+      mailbox = [{ id: 'm-tpl-none', labelIds: ['Label_1'], subject: 'Card purchase', html: '<p>Your OTP is 123456</p>' }];
+
+      expect(await gmail.sync(userId)).toMatchObject({ enqueued: 1, logged: 0 });
+      expect((await pending.list(userId)).filter((item) => item.gmailMessageId === 'm-tpl-none')).toHaveLength(1);
+    });
+
+    it('reports whether a template fits a queued item', async () => {
+      await connectAndBaseline();
+      const bare = await watchers.upsert(userId, debitVault.id, { gmailLabelId: 'Label_1', subjectFilter: 'statement' });
+      const { watcherId } = await setUpListener();
+      mailbox = [
+        { id: 'm-flag-bare', labelIds: ['Label_1'], subject: 'Your statement', html: '<p>Hi</p>' },
+        { id: 'm-flag-otp', labelIds: ['Label_1'], subject: 'Card purchase', html: '<p>Your OTP is 123456</p>' },
+      ];
+      await gmail.sync(userId);
+
+      const items = await pending.list(userId);
+      const bareItem = items.find((i) => i.gmailMessageId === 'm-flag-bare');
+      const otpItem = items.find((i) => i.gmailMessageId === 'm-flag-otp');
+      if (!bareItem || !otpItem) throw new Error('expected pending items');
+      expect(bareItem.watcherId).toBe(bare.id);
+      expect(otpItem.watcherId).toBe(watcherId);
+
+      // No template on the listener, and a template that does not fit the email.
+      expect(await pending.hasMatchingTemplate(userId, bareItem.id, await pending.getEmail(userId, bareItem.id))).toBe(false);
+      expect(await pending.hasMatchingTemplate(userId, otpItem.id, await pending.getEmail(userId, otpItem.id))).toBe(false);
+      expect(await pending.hasMatchingTemplate(userId, otpItem.id, { from: '', subject: '', bodyText: 'Spent BDT 10 at SHOP on 01/12/2026. Bye', emailDate: '2026-12-01T00:00:00.000Z' })).toBe(true);
+    });
+
+    it('leaves the item queued and finishes the sync when the full fetch fails', async () => {
+      await connectAndBaseline();
+      await setUpListener();
+      mailbox = [{ id: 'm-tpl-boom', labelIds: ['Label_1'], subject: 'Card purchase', html: alert('BOOM CAFE') }];
+      request.mockImplementation(async (url) => (url.includes('/messages/m-tpl-boom?format=full') ? json({}, 500) : fakeGmail(url)));
+
+      expect(await gmail.sync(userId)).toMatchObject({ enqueued: 1, logged: 0 });
+      expect(await AppDataSource.getRepository(Expense).findOneBy({ userId, title: 'BOOM CAFE' })).toBeNull();
+    });
+
+    it('uses a template added after the email was queued when the user parses it', async () => {
+      await connectAndBaseline();
+      const watcher = await watchers.upsert(userId, debitVault.id, { gmailLabelId: 'Label_1', subjectFilter: 'purchase' });
+      mailbox = [{ id: 'm-tpl-late', labelIds: ['Label_1'], subject: 'Card purchase', html: alert('LATE CAFE', '10/12/2026') }];
+      expect(await gmail.sync(userId)).toMatchObject({ enqueued: 1, logged: 0 });
+      const item = (await pending.list(userId)).find((i) => i.gmailMessageId === 'm-tpl-late');
+      if (!item) throw new Error('expected a pending item');
+
+      await templates.save(userId, watcher.id ?? '', { name: 'City Bank', body: BODY, dateFormat: 'DMY', tagId: null, billingDay: null });
+      expect(await pending.parse(userId, item.id, await pending.getEmail(userId, item.id))).toMatchObject({ status: 'success', parsed: { title: 'LATE CAFE', date: '2026-12-10', tagIds: [] } });
+
+      expect(chat).not.toHaveBeenCalled();
+      expect(await AppDataSource.getRepository(Expense).findOneBy({ userId, title: 'LATE CAFE' })).toMatchObject({ vaultId: debitVault.id });
+      expect((await pending.list(userId)).some((i) => i.id === item.id)).toBe(false);
+    });
+
+    it('does not call AI for an unmatched email when the AI fallback is off, and does when it is on', async () => {
+      await connectAndBaseline();
+      await watchers.upsert(userId, debitVault.id, { gmailLabelId: 'Label_1', subjectFilter: 'purchase' });
+      mailbox = [{ id: 'm-tpl-ai', labelIds: ['Label_1'], subject: 'Card purchase', html: '<p>Spent 80 at CAFE AI</p>' }];
+      await gmail.sync(userId);
+      const item = (await pending.list(userId)).find((i) => i.gmailMessageId === 'm-tpl-ai');
+      if (!item) throw new Error('expected a pending item');
+      const email = await pending.getEmail(userId, item.id);
+      chat.mockResolvedValue(JSON.stringify({ matched: true, title: 'Cafe AI', amount: 80, type: 'expense', tagIds: [], date: '2026-10-12' }));
+
+      await preferences.update(userId, { aiFallbackEnabled: false });
+      expect(await pending.extract(userId, item.id, email)).toEqual({ status: 'unmatched' });
+      expect(chat).not.toHaveBeenCalled();
+
+      await preferences.update(userId, { aiFallbackEnabled: true });
+      expect(await pending.extract(userId, item.id, email)).toMatchObject({ status: 'success', parsed: { title: 'Cafe AI' } });
+      expect(chat).toHaveBeenCalledTimes(1);
+    });
+
+    it('defaults the AI fallback to on', async () => {
+      expect((await preferences.getOrCreate(userId)).aiFallbackEnabled).toBe(true);
+    });
+
+    it('untags a template when its tag is deleted', async () => {
+      const { watcherId } = await setUpListener();
+      const tag = await AppDataSource.getRepository(Tag).save({ userId, name: 'TEMP' });
+      const saved = await templates.save(userId, watcherId, { name: 'Tagged', body: BODY, dateFormat: 'DMY', tagId: tag.id });
+
+      await new TagsRepository().remove(tag);
+
+      expect((await templates.listForUser(userId)).find((t) => t.id === saved.id)).toMatchObject({ tagId: null });
+    });
+
+    it('rejects bad templates and other users data, and soft-deletes on remove', async () => {
+      const { watcherId } = await setUpListener();
+      const other = await AppDataSource.getRepository(User).save({ name: 'Bob', email: 'bob@example.com', password: null });
+      const otherTag = await AppDataSource.getRepository(Tag).save({ userId: other.id, name: 'THEIRS' });
+      const valid = { name: 'Ok', body: BODY, dateFormat: 'DMY' as const };
+
+      await expect(templates.save(userId, 'missing-watcher', valid)).rejects.toMatchObject({ constructor: AppError, statusCode: 404 });
+      await expect(templates.save(userId, watcherId, { ...valid, tagId: otherTag.id })).rejects.toMatchObject({ statusCode: 404 });
+      await expect(templates.save(userId, watcherId, { ...valid, body: 'Paid on {date}.' })).rejects.toMatchObject({ statusCode: 400 });
+      await expect(templates.save(userId, watcherId, { ...valid, name: '  ' })).rejects.toMatchObject({ statusCode: 400 });
+      await expect(templates.save(userId, watcherId, { ...valid, billingDay: 32 })).rejects.toMatchObject({ statusCode: 400 });
+      await expect(templates.save(userId, watcherId, { ...valid, type: 'transfer' as never })).rejects.toMatchObject({ statusCode: 400 });
+      await expect(templates.save(userId, watcherId, valid, 'missing-template')).rejects.toMatchObject({ statusCode: 404 });
+
+      const kept = (await templates.listForUser(userId)).find((t) => t.watcherId === watcherId);
+      if (!kept) throw new Error('expected the listener template');
+      await templates.remove(userId, kept.id);
+      expect((await templates.listForUser(userId)).some((t) => t.id === kept.id)).toBe(false);
+    });
   });
 });

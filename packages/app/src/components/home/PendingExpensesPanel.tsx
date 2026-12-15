@@ -1,10 +1,10 @@
-import type { ParsedEmailDto, PendingGmailExpenseDto, TagDto, VaultDto } from '@expense-tracker/shared';
+import type { ParsedEmailDto, PendingGmailExpenseDto, TagDto, VaultDto, VaultGmailWatcherDto } from '@expense-tracker/shared';
 import { useFocusEffect } from 'expo-router';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { AppState, Pressable, StyleSheet, Text, View } from 'react-native';
 import { ms } from 'react-native-size-matters';
 import { useLocalUserId } from '../../hooks/DatabaseProvider';
-import { gmailService, logger, pendingGmailExpenseService } from '../../services';
+import { gmailService, logger, pendingGmailExpenseService, smsService, vaultWatchersService } from '../../services';
 import { color, font, space, text } from '../../theme';
 import { formatDate, formatTime, toIsoDate } from '../../lib/formatters';
 import { Badge } from '../Badge';
@@ -17,6 +17,7 @@ import { PixelIcon } from '../PixelIcon';
 import { IconText } from '../IconText';
 import { toPixelIcon } from '../../lib/iconMapper';
 import { LoadingBar } from '../LoadingBar';
+import { EmailTemplateSheet } from '../settings/EmailTemplateSheet';
 
 export interface PendingExpensesPanelProps {
   /** Feed the log form opened to review an AI-parsed email. */
@@ -31,7 +32,7 @@ export interface PendingExpensesPanelProps {
 }
 
 // Port of packages/ui/src/components/pending-expenses/PendingExpensesPanel.tsx. Hidden while the queue is empty.
-// The phone gets no Gmail push, so this panel also polls Gmail: on focus, whenever the app returns to the foreground, and on the dashboard's pull to refresh.
+// The phone gets no Gmail push, so this panel also polls Gmail (and the SMS inbox on Android): on focus, whenever the app returns to the foreground, and on the dashboard's pull to refresh.
 // While a sync runs it shows a loading bar as its last element, which the dashboard places right above the status card.
 export function PendingExpensesPanel({ vaults, tags, selectedMonth, selectedYear, onTransactionCreated, refreshKey }: PendingExpensesPanelProps) {
   const userId = useLocalUserId();
@@ -39,7 +40,14 @@ export function PendingExpensesPanel({ vaults, tags, selectedMonth, selectedYear
   const [reconnectRequired, setReconnectRequired] = useState(false);
   const [syncing, setSyncing] = useState(false);
   const [selected, setSelected] = useState<PendingGmailExpenseDto | null>(null);
+  // The listener and email text a new template starts from, once both have loaded.
+  const [templating, setTemplating] = useState<{ watcher: VaultGmailWatcherDto & { id: string }; sample: string } | null>(null);
   const [reviewing, setReviewing] = useState<{ item: PendingGmailExpenseDto; parsed: ParsedEmailDto } | null>(null);
+  // Read through a ref so a changing callback (the home screen's refetch follows the selected month) does not re-run the sync.
+  const onTransactionCreatedRef = useRef(onTransactionCreated);
+  useEffect(() => {
+    onTransactionCreatedRef.current = onTransactionCreated;
+  }, [onTransactionCreated]);
 
   // Shows the local queue at once, then syncs in the background and shows anything new. A failed sync keeps the app usable.
   // `announce` (pull to refresh) toasts the result: emails fetched and the saved sync time.
@@ -56,17 +64,33 @@ export function PendingExpensesPanel({ vaults, tags, selectedMonth, selectedYear
       show()
         .then(() => {
           setSyncing(true);
-          return gmailService.sync(userId);
+          return Promise.all([
+            gmailService.sync(userId).then(
+              ({ enqueued, logged, syncedAt }) => {
+                // Emails a template logged never enter the queue, so the dashboard has new transactions to show.
+                if (logged > 0) onTransactionCreatedRef.current();
+                if (announce && syncedAt !== null) {
+                  const fromTemplates = logged > 0 ? `, logged ${logged} from templates` : '';
+                  showToast(`Fetched ${enqueued} email${enqueued === 1 ? '' : 's'}${fromTemplates}. Last fetch ${formatTime(new Date(syncedAt).toISOString())}`);
+                }
+              },
+              (err) => {
+                logger.warn('Gmail sync failed', { err });
+                if (announce) showToast('Gmail fetch failed');
+              },
+            ),
+            // Android only; a no-op without SMS access. No success toast, it would cover the Gmail one.
+            smsService.sync(userId).then(
+              ({ logged }) => {
+                if (logged > 0) onTransactionCreatedRef.current();
+              },
+              (err) => {
+                logger.warn('SMS sync failed', { err });
+                if (announce) showToast('SMS fetch failed');
+              },
+            ),
+          ]);
         })
-        .then(
-          ({ enqueued, syncedAt }) => {
-            if (announce && syncedAt !== null) showToast(`Fetched ${enqueued} email${enqueued === 1 ? '' : 's'}. Last fetch ${formatTime(new Date(syncedAt).toISOString())}`);
-          },
-          (err) => {
-            logger.warn('Gmail sync failed', { err });
-            if (announce) showToast('Gmail fetch failed');
-          },
-        )
         .then(show)
         .catch((err) => logger.error('Load pending expenses failed', { err }))
         .finally(() => setSyncing(false));
@@ -115,6 +139,19 @@ export function PendingExpensesPanel({ vaults, tags, selectedMonth, selectedYear
     );
   };
 
+  // Opens the template editor on the item's email or text (loaded by the detail sheet), under the listener that queued it.
+  const handleMakeTemplate = async (item: PendingGmailExpenseDto, sample: string): Promise<void> => {
+    try {
+      const watchers = await vaultWatchersService.listForUser(userId, item.source ?? 'gmail');
+      const watcher = watchers.find((w): w is VaultGmailWatcherDto & { id: string } => w.id === item.watcherId);
+      if (!watcher) throw new Error('Listener not found');
+      setTemplating({ watcher, sample });
+    } catch (err) {
+      logger.warn('Open template editor failed', { err });
+      showToast('Could not open the template editor');
+    }
+  };
+
   return (
     <>
       {reconnectRequired && <GmailReconnectBanner />}
@@ -138,6 +175,7 @@ export function PendingExpensesPanel({ vaults, tags, selectedMonth, selectedYear
                   <View style={styles.badges}>
                     <Badge label={item.vaultName} variant="secondary" icon={toPixelIcon(vault?.icon || 'Briefcase')} style={vaultTint(vault?.backgroundColor)} />
                     {item.receivedAt ? <Badge label={formatDate(toIsoDate(new Date(item.receivedAt)))} icon="Calendar" /> : null}
+                    {item.source === 'sms' ? <Badge label="SMS" icon="MessageCircle" /> : null}
                   </View>
                   {item.guidanceHint ? (
                     <Text style={styles.hint} numberOfLines={1}>
@@ -162,7 +200,18 @@ export function PendingExpensesPanel({ vaults, tags, selectedMonth, selectedYear
       )}
 
       {selected ? (
-        <PendingExpenseDetailSheet item={selected} onResolved={handleResolved} onParsedForReview={(item, parsed) => setReviewing({ item, parsed })} onClose={() => setSelected(null)} />
+        <PendingExpenseDetailSheet
+          item={selected}
+          onResolved={handleResolved}
+          onParsedForReview={(item, parsed) => setReviewing({ item, parsed })}
+          onMakeTemplate={handleMakeTemplate}
+          onClose={() => setSelected(null)}
+        />
+      ) : null}
+
+      {/* Waits for the detail sheet to finish closing, like the review form below. */}
+      {templating && !selected ? (
+        <EmailTemplateSheet watcher={templating.watcher} template={null} tags={tags} initialSample={templating.sample} onSaved={() => refresh()} onClose={() => setTemplating(null)} />
       ) : null}
 
       {/* Waits for the detail sheet to finish closing: iOS cannot present a modal while another is dismissing. */}

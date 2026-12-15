@@ -29,6 +29,7 @@ function RootStack() {
         <Stack.Screen name="settings/ai" />
         <Stack.Screen name="settings/attributions" />
         <Stack.Screen name="settings/google-oauth" />
+        <Stack.Screen name="settings/automation/[vaultId]" />
         <Stack.Screen name="views/table" />
         <Stack.Screen name="adventures/index" />
         <Stack.Screen name="adventures/[id]" />

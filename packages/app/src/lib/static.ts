@@ -1,5 +1,7 @@
 import { AVATARS } from '@expense-tracker/shared';
 import type { ImageSourcePropType } from 'react-native';
+import type { PixelIconName } from './pixelIcons';
+import type { WealthEvent, WealthTier } from './wealth';
 
 // Ported from packages/ui/src/lib/helpers/static.ts. Icon names are lucide names, stored as vault/tag data; see toPixelIcon().
 export const AVAILABLE_ICONS = [
@@ -91,6 +93,10 @@ export const AVAILABLE_ICONS = [
   'User',
   'Clock3',
   'AlarmClock',
+  'Bkash',
+  'Nagad',
+  'Upay',
+  'RocketPay',
 ];
 
 export const AVAILABLE_COLORS = ['#ef4444', '#f97316', '#f59e0b', '#84cc16', '#22c55e', '#10b981', '#06b6d4', '#0ea5e9', '#3b82f6', '#6366f1', '#8b5cf6', '#d946ef', '#ec4899', '#f43f5e'];
@@ -119,3 +125,37 @@ const AVATAR_SOURCES: Record<string, ImageSourcePropType> = {
 };
 
 export const avatarSource = (avatar?: string | null): ImageSourcePropType => AVATAR_SOURCES[avatar ?? ''] ?? AVATAR_SOURCES[AVATARS[0]];
+
+// App-only pixel characters, stored in User.avatar as 'retro:<Character>'. Old image paths above still render.
+export const RETRO_CHARACTERS = ['Knight', 'Mage', 'Robot', 'Cat'] as const;
+export type RetroCharacter = (typeof RETRO_CHARACTERS)[number];
+export const RETRO_AVATARS: readonly string[] = RETRO_CHARACTERS.map((c) => `retro:${c}`);
+
+export const retroCharacter = (avatar?: string | null): RetroCharacter | null => RETRO_CHARACTERS.find((c) => avatar === `retro:${c}`) ?? null;
+
+const TIER_MOOD: Record<WealthTier, 'Happy' | 'Neutral' | 'Sad'> = { broke: 'Sad', tight: 'Neutral', comfy: 'Happy', rich: 'Happy' };
+export const retroSprite = (character: RetroCharacter, tier: WealthTier): PixelIconName => `Avatar${character}${TIER_MOOD[tier]}`;
+
+/** Treasure shown beside the avatar, richest first. */
+export const TIER_LOOT: Record<WealthTier, PixelIconName[]> = {
+  broke: [],
+  tight: ['Coins'],
+  comfy: ['MoneyBag', 'Coins'],
+  rich: ['Crown', 'Trophy', 'MoneyBag'],
+};
+
+export const TIER_LABEL: Record<WealthTier, string> = { broke: 'Broke', tight: 'Getting by', comfy: 'Comfy', rich: 'Rich' };
+
+export const TIER_LINES: Record<WealthTier, string[]> = {
+  broke: ['Is that... lint in my pocket?', 'The vault echoes. Loudly.', 'Ramen again, brave hero?', 'We spent more than we found!'],
+  tight: ['Every coin counts, partner.', 'Steady... steady...', 'Not rich, not broke. A true adventurer.', 'Maybe skip the potion shop today?'],
+  comfy: ['The coin pouch feels nice and heavy.', 'Saving like a seasoned adventurer!', 'A fine month in the vault.', 'Onward, with snacks!'],
+  rich: ['Treasure secured!', 'Look at all this gold!', 'The dragon is jealous of our hoard.', 'Legendary savings unlocked!'],
+};
+
+export const EVENT_LINES: Record<WealthEvent, string[]> = {
+  income: ['Gold incoming!', 'Ka-ching! Loot acquired.', 'The vault grows stronger!'],
+  expense: ['Ouch, there goes some gold.', 'Coins out the door...', 'Was it worth it? I hope so.'],
+};
+
+export const randomLine = (lines: string[]): string => lines[Math.floor(Math.random() * lines.length)];
