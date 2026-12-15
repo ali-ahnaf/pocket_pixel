@@ -1,7 +1,20 @@
 import { useFocusEffect } from 'expo-router';
 import { useCallback, useRef, useState } from 'react';
+import { toIsoDate } from '../lib/formatters';
 import { EVENT_LINES, randomLine, TIER_LINES } from '../lib/static';
-import { type MonthTotals, monthTotals, wealthEvent, type WealthTier, wealthTier } from '../lib/wealth';
+import {
+  budgetInsight,
+  frequencyInsight,
+  insightLines,
+  type MonthTotals,
+  monthTotals,
+  paceInsight,
+  spendingInsights,
+  type SpendingInsight,
+  wealthEvent,
+  type WealthTier,
+  wealthTier,
+} from '../lib/wealth';
 import { analyticsService, logger } from '../services';
 import { useLocalUserId } from './DatabaseProvider';
 
@@ -22,6 +35,8 @@ export interface UseWealthOptions {
 }
 
 const GREET_COOLDOWN_MS = 10_000;
+// How often a remark about real spending replaces a generic line, when there is one.
+const INSIGHT_CHANCE = 0.5;
 
 /** This month's money status across all vaults, plus the cues that make the avatar talk. */
 export function useWealth({ greet = false, refreshKey }: UseWealthOptions = {}): { tier: WealthTier; cue: AvatarCue | null; poke: () => void } {
@@ -30,26 +45,41 @@ export function useWealth({ greet = false, refreshKey }: UseWealthOptions = {}):
   const [cue, setCue] = useState<AvatarCue | null>(null);
   const prevTotals = useRef<MonthTotals | null>(null);
   const lastGreet = useRef(0);
+  const insights = useRef<SpendingInsight[]>([]);
   const reactsToEvents = refreshKey !== undefined;
 
   const say = useCallback((line: string, reaction: AvatarReaction) => setCue({ id: Date.now(), line, reaction }), []);
 
+  /** A remark about real spending some of the time, otherwise one of `fallback`. */
+  const pickLine = useCallback((fallback: string[]) => (insights.current.length > 0 && Math.random() < INSIGHT_CHANCE ? randomLine(insights.current.flatMap(insightLines)) : randomLine(fallback)), []);
+
   const load = useCallback(() => {
     let active = true;
     const now = new Date();
-    analyticsService.monthly(userId, now.getFullYear()).then(
-      (rows) => {
+    const [year, month] = [now.getFullYear(), now.getMonth()];
+    const thisMonth = { from: toIsoDate(new Date(year, month, 1)), to: toIsoDate(new Date(year, month + 1, 0)) };
+    const lastMonth = { from: toIsoDate(new Date(year, month - 1, 1)), to: toIsoDate(new Date(year, month, 0)) };
+    const lastWeek = { from: toIsoDate(new Date(year, month, now.getDate() - 6)), to: toIsoDate(now) };
+    Promise.all([
+      analyticsService.monthly(userId, year),
+      analyticsService.tagSpend(userId, thisMonth),
+      analyticsService.tagSpend(userId, lastMonth),
+      analyticsService.vaultSpend(userId, thisMonth),
+      analyticsService.tagSpend(userId, lastWeek),
+    ]).then(
+      ([rows, currentTags, previousTags, vaults, weekTags]) => {
         if (!active) return;
-        const totals = monthTotals(rows, now.getMonth() + 1);
+        const totals = monthTotals(rows, month + 1);
         const nextTier = wealthTier(totals);
+        insights.current = [...spendingInsights(currentTags, previousTags, totals.expense), budgetInsight(vaults, now), paceInsight(totals, now), frequencyInsight(weekTags)].filter((i) => i !== null);
         const event = reactsToEvents && prevTotals.current ? wealthEvent(prevTotals.current, totals) : null;
         prevTotals.current = totals;
         setTier(nextTier);
         if (event) {
-          say(randomLine(EVENT_LINES[event]), event === 'income' ? 'jump' : 'shake');
+          say(event === 'income' ? randomLine(EVENT_LINES.income) : pickLine(EVENT_LINES.expense), event === 'income' ? 'jump' : 'shake');
         } else if (greet && Date.now() - lastGreet.current > GREET_COOLDOWN_MS) {
           lastGreet.current = Date.now();
-          say(randomLine(TIER_LINES[nextTier]), 'jump');
+          say(pickLine(TIER_LINES[nextTier]), 'jump');
         }
       },
       (err) => logger.error('Load wealth tier failed', { err }),
@@ -59,11 +89,11 @@ export function useWealth({ greet = false, refreshKey }: UseWealthOptions = {}):
     };
     // refreshKey is a trigger only: a new value re-runs the focus effect below.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [userId, greet, reactsToEvents, say, refreshKey]);
+  }, [userId, greet, reactsToEvents, say, pickLine, refreshKey]);
 
   useFocusEffect(load);
 
-  const poke = useCallback(() => say(randomLine(TIER_LINES[tier]), 'jump'), [say, tier]);
+  const poke = useCallback(() => say(pickLine(TIER_LINES[tier]), 'jump'), [say, pickLine, tier]);
 
   return { tier, cue, poke };
 }
