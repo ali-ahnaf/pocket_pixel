@@ -15,11 +15,13 @@ appId: com.pocketpixel.app
 - assertVisible: Required
 - tapOn: Sir Budgetalot
 - inputText: Maestro
+- pressKey: Enter
 - tapOn: hero@guild.com
 - inputText: not-an-email
+- pressKey: Enter
 - tapOn: ••••••••
 - inputText: short
-- hideKeyboard
+- pressKey: Enter
 - tapOn: Begin Adventure
 - assertVisible: Invalid email
 - assertVisible: Min 8 characters

@@ -8,9 +8,11 @@ appId: com.pocketpixel.app
     timeout: 10000
 - tapOn: e.g. Grocery run
 - inputText: Coffee
+- pressKey: Enter
 - tapOn: '0.00'
 - inputText: '12.50'
-- hideKeyboard
+# The decimal pad has no Enter key. Tapping plain text in the sheet's scroll area dismisses it.
+- tapOn: \d{2}/\d{2}/\d{4}
 - tapOn: RECORD
 - extendedWaitUntil:
     visible: Edit Coffee
