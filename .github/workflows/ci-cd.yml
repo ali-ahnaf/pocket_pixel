@@ -33,53 +33,12 @@ jobs:
       - name: Build shared
         run: npm run build:shared
 
-      - name: Run API tests
-        run: npm run test:api -- --runInBand
-
-      - name: Run UI unit tests
-        run: npm run test:ui:unit
-
-      - name: Install Playwright browsers
-        run: npx playwright install --with-deps chromium
-        working-directory: packages/ui
-
-      - name: Run UI e2e tests (headless)
-        run: npm run test:ui:e2e
-        env:
-          CI: true
-          NEXT_TELEMETRY_DISABLED: 1
-
-  build:
-    runs-on: ubuntu-latest
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-
-    steps:
-      - uses: actions/checkout@v4
-
-      - name: Set up Node.js
-        uses: actions/setup-node@v4
-        with:
-          node-version: 20
-          cache: npm
-
-      - name: Install dependencies
-        run: npm ci
-
-      - name: Build shared
-        run: npm run build:shared
-
-      - name: Build API
-        run: npm run build:api
-
-      - name: Build UI
-        run: npm run build:client
-        env:
-          NEXT_TELEMETRY_DISABLED: 1
-          NEXT_PUBLIC_VAPID_PUBLIC_KEY: ${{ secrets.VAPID_PUBLIC_KEY }}
+      - name: Run app tests
+        run: npm run test:app
 
   release:
     name: Tag and release
-    needs: [build, test]
+    needs: [test]
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     permissions:
