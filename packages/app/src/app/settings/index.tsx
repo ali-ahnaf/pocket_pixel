@@ -184,6 +184,7 @@ export default function SettingsScreen() {
         <SettingLink label="Contribute on GitHub" description="View the project repository" icon="Laptop" onPress={() => Linking.openURL(REPO_URL)} />
         <SettingLink label="Report a Bug" description="Report a problem" icon="Bug" onPress={() => Linking.openURL(NEW_ISSUE_URL)} />
         <SettingLink label="Attributions" description="Third-party libraries and assets" icon="BookOpen" onPress={() => router.push('/settings/attributions')} />
+        <SettingLink label="Privacy Policy" description="What the app collects and where it lives" icon="Shield" onPress={() => router.push('/settings/privacy-policy')} />
       </Section>
     </ScrollView>
   );
