@@ -28,6 +28,7 @@ import { AddEmailTemplates1792800000000 } from '../migrations/1792800000000-AddE
 import { AddSmsListeners1792886400000 } from '../migrations/1792886400000-AddSmsListeners';
 import { AddEmailTemplateType1792972800000 } from '../migrations/1792972800000-AddEmailTemplateType';
 import { WipeGmailForImap1793059200000 } from '../migrations/1793059200000-WipeGmailForImap';
+import { AddEmailTemplateTagIds1793145600000 } from '../migrations/1793145600000-AddEmailTemplateTagIds';
 import { getRandomValues } from 'expo-crypto';
 
 // TypeORM generates uuid primary keys with `uuid`, which needs crypto.getRandomValues. Hermes does not provide it.
@@ -54,6 +55,7 @@ export const AppDataSource = new DataSource({
     AddSmsListeners1792886400000,
     AddEmailTemplateType1792972800000,
     WipeGmailForImap1793059200000,
+    AddEmailTemplateTagIds1793145600000,
   ],
   migrationsRun: true,
   synchronize: false,

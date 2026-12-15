@@ -150,7 +150,7 @@ export interface TemplateParseResult {
 /**
  * Tries the templates in order and returns the first that fits. The date is the
  * one in the body, else the day Gmail received the email; a billing day then
- * shifts it. `tagIds` holds the template's tag only if the user still has it.
+ * shifts it. `tagIds` holds the template's tags the user still has.
  */
 export function parseWithTemplates(templates: readonly EmailTemplateDto[], email: { bodyText: string; emailDate: string | null }, userTagIds: ReadonlySet<string>): TemplateParseResult | null {
   for (const template of templates) {
@@ -166,7 +166,7 @@ export function parseWithTemplates(templates: readonly EmailTemplateDto[], email
         amount: match.amount,
         type: template.type,
         date: template.billingDay ? applyTransactionDay(date, template.billingDay) : date,
-        tagIds: template.tagId && userTagIds.has(template.tagId) ? [template.tagId] : [],
+        tagIds: template.tagIds.filter((id) => userTagIds.has(id)),
       },
     };
   }

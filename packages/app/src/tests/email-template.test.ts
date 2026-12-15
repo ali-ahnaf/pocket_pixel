@@ -13,7 +13,7 @@ const template = (overrides: Partial<EmailTemplateDto> = {}): EmailTemplateDto =
   body: CREDIT_BODY,
   dateFormat: 'DMY',
   type: 'expense',
-  tagId: null,
+  tagIds: [],
   billingDay: null,
   sampleEmail: null,
   ...overrides,
@@ -81,7 +81,7 @@ describe('parseWithTemplates', () => {
   });
 
   it('uses the merchant as the title, the body date and the template tag', () => {
-    const result = parseWithTemplates([template({ tagId: 'tag-1' })], email, tags);
+    const result = parseWithTemplates([template({ tagIds: ['tag-1'] })], email, tags);
     expect(result?.parsed).toEqual({ title: 'DARAZ BD', amount: 3450, type: 'expense', date: '2026-12-27', tagIds: ['tag-1'] });
     expect(result?.dateFromBody).toBe(true);
   });
@@ -124,8 +124,13 @@ describe('parseWithTemplates', () => {
     expect(parseWithTemplates([template({ id: 'a', body: 'Nothing like this {amount}' }), template({ id: 'b' })], email, tags)?.template.id).toBe('b');
   });
 
+  it('keeps every tag of a template and drops the ones the user no longer has', () => {
+    const both = new Set(['tag-1', 'tag-2']);
+    expect(parseWithTemplates([template({ tagIds: ['tag-1', 'gone', 'tag-2'] })], email, both)?.parsed.tagIds).toEqual(['tag-1', 'tag-2']);
+  });
+
   it('drops a tag the user no longer has', () => {
-    expect(parseWithTemplates([template({ tagId: 'gone' })], email, tags)?.parsed.tagIds).toEqual([]);
+    expect(parseWithTemplates([template({ tagIds: ['gone'] })], email, tags)?.parsed.tagIds).toEqual([]);
   });
 
   it('returns null when nothing matches', () => {

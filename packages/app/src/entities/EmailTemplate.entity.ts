@@ -12,8 +12,8 @@ import { BaseEntity } from './BaseEntity';
  * and the first match wins. A soft-deleted listener's templates are never
  * reached, because they are looked up through live listeners.
  *
- * `tagId` is set to null when the tag is hard-removed, so the template keeps
- * working and logs untagged.
+ * A tag that is hard-removed drops out of the template when it is read, so the
+ * template keeps working.
  */
 @Entity('email_templates')
 @Index('IDX_email_template_user_watcher', ['userId', 'watcherId'])
@@ -41,6 +41,11 @@ export class EmailTemplate extends BaseEntity {
   @Column({ type: 'varchar', default: 'expense' })
   type: EmailTemplateType;
 
+  /** Ids of the tags the transaction gets. May hold ids of tags removed later; readers drop those. */
+  @Column({ type: 'simple-json', default: '[]' })
+  tagIds: string[];
+
+  /** Unused since `AddEmailTemplateTagIds` (replaced by `tagIds`). SQLite cannot drop a column that has a foreign key. */
   @Column({ type: 'varchar', nullable: true })
   tagId: string | null;
 

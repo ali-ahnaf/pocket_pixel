@@ -123,12 +123,12 @@ function TemplateActions({ template, tags, onChanged, onError }: { template: Ema
   const userId = useLocalUserId();
   const [pickingTag, setPickingTag] = useState(false);
   const [day, setDay] = useState(template.billingDay?.toString() ?? '');
-  const tag = tags.find((t) => t.id === template.tagId) ?? null;
+  const selectedTags = tags.filter((t) => template.tagIds.includes(t.id));
 
-  const save = async (patch: Partial<Pick<EmailTemplateDto, 'tagId' | 'billingDay'>>): Promise<void> => {
+  const save = async (patch: Partial<Pick<EmailTemplateDto, 'tagIds' | 'billingDay'>>): Promise<void> => {
     try {
-      const { name, body, dateFormat, type, tagId, billingDay, sampleEmail } = { ...template, ...patch };
-      await emailTemplatesService.save(userId, template.watcherId, { name, body, dateFormat, type, tagId, billingDay, sampleEmail: sampleEmail ?? undefined }, template.id);
+      const { name, body, dateFormat, type, tagIds, billingDay, sampleEmail } = { ...template, ...patch };
+      await emailTemplatesService.save(userId, template.watcherId, { name, body, dateFormat, type, tagIds, billingDay, sampleEmail: sampleEmail ?? undefined }, template.id);
       onChanged();
     } catch (err) {
       onError(err instanceof Error ? err.message : 'Saving the template failed');
@@ -147,19 +147,12 @@ function TemplateActions({ template, tags, onChanged, onError }: { template: Ema
       <View style={styles.actionRow}>
         <Text style={styles.actionLabel}>Tag</Text>
         <Pressable accessibilityRole="button" accessibilityLabel="Change tag" onPress={() => setPickingTag(!pickingTag)} style={({ pressed }) => [styles.tagButton, pressed && styles.pressed]}>
-          <Text style={styles.tagButtonText}>{tag ? tag.name : 'No tag'} +</Text>
+          <Text style={styles.tagButtonText}>{selectedTags.length > 0 ? selectedTags.map((t) => t.name).join(', ') : 'Auto'} +</Text>
         </Pressable>
       </View>
       {pickingTag && (
         <View style={styles.picker}>
-          <TagPicker
-            tags={tags}
-            selected={tag ? [tag] : []}
-            onChange={(selected) => {
-              setPickingTag(false);
-              void save({ tagId: selected.at(-1)?.id ?? null });
-            }}
-          />
+          <TagPicker tags={tags} selected={selectedTags} onChange={(selected) => void save({ tagIds: selected.map((t) => t.id) })} />
         </View>
       )}
       <View style={styles.actionRow}>

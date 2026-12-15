@@ -71,6 +71,22 @@ export class TransactionsRepository {
     }
   }
 
+  /**
+   * Tag ids of the user's latest tagged transaction titled `title` (case-insensitive), [] when there is none.
+   * Lets a template match that has no tag of its own reuse what the user tagged that merchant last time.
+   */
+  async findLatestTagIdsByTitle(userId: string, title: string): Promise<string[]> {
+    const latest = await this.repo
+      .createQueryBuilder('tx')
+      .innerJoinAndSelect('tx.transactionTags', 'link')
+      .innerJoin('link.tag', 'tag', 'tag.deletedAt IS NULL')
+      .where('tx.userId = :userId AND tx.interval IS NULL AND LOWER(tx.title) = LOWER(:title)', { userId, title: title.trim() })
+      .orderBy('tx.date', 'DESC')
+      .addOrderBy('tx.createdAt', 'DESC')
+      .getOne();
+    return latest?.transactionTags.map((link) => link.tagId) ?? [];
+  }
+
   private buildMonthRange(month: number, year: number) {
     const startDate = `${year}-${String(month).padStart(2, '0')}-01`;
     const monthEnd = new Date(year, month, 0);
