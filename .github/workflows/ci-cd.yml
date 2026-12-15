@@ -103,7 +103,7 @@ jobs:
         run: sha256sum pocket-pixel.apk > pocket-pixel.apk.sha256
 
       - name: Attest APK provenance
-        uses: actions/attest-build-provenance@v2
+        uses: actions/attest-build-provenance@v4
         with:
           subject-path: packages/app/pocket-pixel.apk
 
