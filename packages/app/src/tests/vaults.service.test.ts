@@ -10,7 +10,7 @@ jest.mock('../services', () => ({
 }));
 
 type UsersRepositoryMock = jest.Mocked<Pick<UsersRepository, 'findById'>>;
-type VaultsRepositoryMock = jest.Mocked<Pick<VaultsRepository, 'findManyForUser' | 'findOneForUser' | 'createEntity' | 'save' | 'remove' | 'setDefault'>>;
+type VaultsRepositoryMock = jest.Mocked<Pick<VaultsRepository, 'findManyForUser' | 'netBalanceByVault' | 'findOneForUser' | 'createEntity' | 'save' | 'remove' | 'setDefault'>>;
 
 const buildUser = (overrides: Partial<User> = {}): User => ({
   id: 'user-1',
@@ -54,6 +54,7 @@ describe('VaultsService', () => {
 
     vaults = {
       findManyForUser: jest.fn(),
+      netBalanceByVault: jest.fn(),
       findOneForUser: jest.fn(),
       createEntity: jest.fn((data) => data as Vault),
       save: jest.fn(),
@@ -81,6 +82,18 @@ describe('VaultsService', () => {
       const result = await service.list('user-1');
 
       expect(result).toEqual([]);
+    });
+  });
+
+  describe('netBalances', () => {
+    it('maps vault ids to their all-time net balance', async () => {
+      vaults.netBalanceByVault.mockResolvedValue([
+        { vaultId: 'vault-1', balance: 70 },
+        { vaultId: 'vault-2', balance: -12.5 },
+      ]);
+
+      expect(await service.netBalances('user-1')).toEqual({ 'vault-1': 70, 'vault-2': -12.5 });
+      expect(vaults.netBalanceByVault).toHaveBeenCalledWith('user-1');
     });
   });
 

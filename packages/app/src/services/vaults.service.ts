@@ -18,6 +18,12 @@ export class VaultsService {
     private readonly users: UsersRepository = usersRepository,
   ) {}
 
+  /** All-time net balance per vault id. Vaults with no transactions are absent. */
+  async netBalances(userId: string): Promise<Record<string, number>> {
+    const rows = await this.vaults.netBalanceByVault(userId);
+    return Object.fromEntries(rows.map((r) => [r.vaultId, r.balance]));
+  }
+
   list(userId: string): Promise<Vault[]> {
     return this.vaults.findManyForUser(userId);
   }

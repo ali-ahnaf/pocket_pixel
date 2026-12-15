@@ -12,7 +12,9 @@ jest.mock('../services', () => ({
   },
 }));
 
-type TagsRepositoryMock = jest.Mocked<Pick<TagsRepository, 'findManyForUser' | 'findRecentlyUsedForUser' | 'countForUser' | 'findOneForUser' | 'createEntity' | 'save' | 'remove'>>;
+type TagsRepositoryMock = jest.Mocked<
+  Pick<TagsRepository, 'findManyForUser' | 'findRecentlyUsedForUser' | 'countTransactionsByTag' | 'countForUser' | 'findOneForUser' | 'createEntity' | 'save' | 'remove'>
+>;
 
 const buildTag = (overrides: Partial<Tag> = {}): Tag =>
   ({
@@ -32,6 +34,7 @@ describe('TagsService', () => {
     tags = {
       findManyForUser: jest.fn(),
       findRecentlyUsedForUser: jest.fn(),
+      countTransactionsByTag: jest.fn(),
       countForUser: jest.fn(),
       findOneForUser: jest.fn(),
       createEntity: jest.fn((data) => data as Tag),
@@ -84,6 +87,18 @@ describe('TagsService', () => {
 
       expect(tags.findRecentlyUsedForUser).toHaveBeenCalledWith('user-1', 5);
       expect(result).toBe(recent);
+    });
+  });
+
+  describe('transactionCounts', () => {
+    it('maps tag ids to their all-time transaction counts', async () => {
+      tags.countTransactionsByTag.mockResolvedValue([
+        { tagId: 'tag-1', count: 3 },
+        { tagId: 'tag-2', count: 1 },
+      ]);
+
+      expect(await service.transactionCounts('user-1')).toEqual({ 'tag-1': 3, 'tag-2': 1 });
+      expect(tags.countTransactionsByTag).toHaveBeenCalledWith('user-1');
     });
   });
 

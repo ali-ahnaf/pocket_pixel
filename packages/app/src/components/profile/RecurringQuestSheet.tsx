@@ -12,6 +12,7 @@ import { Input } from '../Input';
 import { PixelDatePicker } from '../PixelDatePicker';
 import { TransactionTypeToggle } from '../TransactionTypeToggle';
 import { SheetBody } from './SheetBody';
+import { DangerZone } from './DangerZone';
 import { SheetFooter } from './SheetFooter';
 import { SheetHeader } from '../SheetHeader';
 import { PixelIcon } from '../PixelIcon';
@@ -32,12 +33,14 @@ export interface RecurringQuestSheetProps {
   tags: TagDto[];
   vaults: VaultDto[];
   onSave: (input: CreateRecurringInput) => void;
+  /** Shows Delete when editing. The caller swaps this sheet for the confirm sheet. */
+  onDelete?: () => void;
   onCreateTag: (name: string) => Promise<TagDto | null>;
   onClose: () => void;
 }
 
 // Ported from packages/ui/src/components/AddRecurringQuestModal.tsx. Mount to open.
-export function RecurringQuestSheet({ quest, tags, vaults, onSave, onCreateTag, onClose }: RecurringQuestSheetProps) {
+export function RecurringQuestSheet({ quest, tags, vaults, onSave, onDelete, onCreateTag, onClose }: RecurringQuestSheetProps) {
   const [name, setName] = useState(quest?.title ?? '');
   const [amount, setAmount] = useState(quest ? String(quest.amount) : '');
   const [isExpense, setIsExpense] = useState(quest ? quest.type === 'expense' : true);
@@ -227,6 +230,7 @@ export function RecurringQuestSheet({ quest, tags, vaults, onSave, onCreateTag, 
                 close();
               }}
             />
+            {quest && onDelete && <DangerZone label="Delete Quest" onPress={onDelete} />}
             <SheetFooter label="NEW_RECORD_INTERFACE" />
           </SheetBody>
         </>

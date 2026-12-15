@@ -35,6 +35,12 @@ export class TagsService {
     return this.tags.findRecentlyUsedForUser(userId, limit);
   }
 
+  /** All-time transaction count per tag id. Tags with no transactions are absent. */
+  async transactionCounts(userId: string): Promise<Record<string, number>> {
+    const rows = await this.tags.countTransactionsByTag(userId);
+    return Object.fromEntries(rows.map((r) => [r.tagId, r.count]));
+  }
+
   async listCached(userId: string): Promise<Tag[]> {
     const cached = this.cache.get(userId);
     if (cached && cached.expiresAt > Date.now()) {

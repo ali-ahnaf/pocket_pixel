@@ -33,6 +33,22 @@ export class TagsRepository {
       .getMany();
   }
 
+  /** All-time count of live transactions per tag. Tags with no transactions are absent. */
+  async countTransactionsByTag(userId: string): Promise<{ tagId: string; count: number }[]> {
+    const rows = await this.repo
+      .createQueryBuilder('t')
+      .innerJoin('t.transactionTags', 'tt')
+      .innerJoin('tt.transaction', 'e')
+      .select('t.id', 'tagId')
+      .addSelect('COUNT(*)', 'count')
+      .where('t.userId = :userId', { userId })
+      .andWhere('tt.deletedAt IS NULL')
+      .andWhere('e.deletedAt IS NULL')
+      .groupBy('t.id')
+      .getRawMany<{ tagId: string; count: string | number }>();
+    return rows.map((r) => ({ tagId: r.tagId, count: Number(r.count) }));
+  }
+
   findOneForUser(userId: string, id: string): Promise<Tag | null> {
     return this.repo.findOneBy({ userId, id });
   }

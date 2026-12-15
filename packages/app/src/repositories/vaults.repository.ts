@@ -1,5 +1,6 @@
 import { DataSource, Repository } from 'typeorm';
 import { AppDataSource } from '../db/data-source';
+import { Expense } from '../entities/Expense.entity';
 import { Vault } from '../entities/Vault.entity';
 
 /**
@@ -15,6 +16,21 @@ export class VaultsRepository {
 
   findManyForUser(userId: string): Promise<Vault[]> {
     return this.repo.find({ where: { userId }, order: { name: 'ASC' } });
+  }
+
+  /** All-time net balance (income minus expense) per vault, ignoring recurring templates and deleted rows. Vaults with no transactions are absent. */
+  async netBalanceByVault(userId: string): Promise<{ vaultId: string; balance: number }[]> {
+    const rows = await this.dataSource
+      .getRepository(Expense)
+      .createQueryBuilder('e')
+      .select('e.vaultId', 'vaultId')
+      .addSelect("ROUND(SUM(CASE WHEN e.type = 'income' THEN e.amount ELSE -e.amount END), 2)", 'balance')
+      .where('e.userId = :userId', { userId })
+      .andWhere('e.interval IS NULL')
+      .andWhere('e.deletedAt IS NULL')
+      .groupBy('e.vaultId')
+      .getRawMany<{ vaultId: string; balance: string | number }>();
+    return rows.map((r) => ({ vaultId: r.vaultId, balance: Number(r.balance) }));
   }
 
   findOneForUser(userId: string, id: string): Promise<Vault | null> {
