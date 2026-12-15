@@ -64,18 +64,28 @@ const SCENES = [
     steps: [
       {
         screen: 'gmail-connect',
+        ms: 3800,
+        cap: 'Open Settings, then Gmail Connection. Create a Gmail app password first, which needs 2-Step Verification on thy Google account.',
+        say: 'Open Settings, then Gmail Connection. First create a Gmail app password. Your Google account needs 2-Step Verification turned on.',
+        target: '.win .hint',
+        pos: 'bottom',
+      },
+      {
+        screen: 'gmail-connect',
         ms: 3200,
-        cap: 'Open Settings, then Gmail Connection. Thy bank emails can become transactions by themselves.',
-        say: 'Open Settings, then Gmail Connection. Your bank emails can turn into transactions automatically.',
+        filled: true,
+        cap: 'Enter thy Gmail address and the app password, then tap Connect Gmail.',
+        say: 'Enter your Gmail address and the app password, then tap Connect Gmail.',
         target: '.win .btn.lg',
         tap: true,
+        pos: 'top',
       },
       {
         screen: 'gmail-connect',
         ms: 2600,
         connected: true,
-        cap: 'Connected! I only get read-only access, and thy data stays upon this phone.',
-        say: "You're connected. The app only gets read-only access, and your data stays on this phone.",
+        cap: 'Connected! Thy mail is read over IMAP and the password never stays in the form.',
+        say: "You're connected. Your mail is read over IMAP, and the app password is cleared from the form.",
         target: '.note.ok',
       },
       {
@@ -91,8 +101,8 @@ const SCENES = [
       {
         screen: 'gmail-listener',
         ms: 3400,
-        cap: 'Choose the Gmail label that holds thy bank alerts. Add a subject filter if thou wishest.',
-        say: 'Choose the Gmail label that holds your bank alerts. You can also add a subject filter.',
+        cap: 'Choose the Gmail label or folder that holds thy bank alerts. Add a subject filter if thou wishest.',
+        say: 'Choose the Gmail label or folder that holds your bank alerts. You can also add a subject filter.',
         target: '.sheet .dd',
       },
       {
