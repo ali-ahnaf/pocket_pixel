@@ -3,12 +3,15 @@ import { useCallback, useEffect, useState } from 'react';
 import { AccessibilityInfo, Animated, Image, StyleSheet, Text, View } from 'react-native';
 import { ms } from 'react-native-size-matters';
 import type { AvatarCue } from '../hooks/useWealth';
-import { avatarSource, retroCharacter, retroSprite, TIER_LOOT } from '../lib/static';
+import { AVATAR_SPRITES } from '../lib/avatars';
+import { avatarSource, retroCharacter, TIER_LOOT, TIER_MOOD } from '../lib/static';
 import type { WealthTier } from '../lib/wealth';
 import { color, font, shadow, space, text } from '../theme';
+import { AvatarSprite } from './AvatarSprite';
 import { PixelIcon } from './PixelIcon';
 
 const BUBBLE_MS = 3000;
+const STILL: readonly (readonly [string, number])[] = [['idle', 60000]];
 
 // Idle loop per tier: how far the character bobs (share of size), how long one half-cycle takes, and how much it stretches.
 // Broke sinks and slumps; rich bounces fast.
@@ -47,6 +50,31 @@ function useLoop(duration: number, reduce: boolean): Animated.Value {
   return value;
 }
 
+/** Steps through a character's frame sequence (blink, look around, ...) while the screen is focused. Stays on 'idle' with reduce motion. */
+function useSpriteFrame(sequence: readonly (readonly [string, number])[], reduce: boolean): string {
+  const [step, setStep] = useState(0);
+  useFocusEffect(
+    useCallback(() => {
+      if (reduce || sequence.length < 2) return;
+      let i = 0;
+      let timer: ReturnType<typeof setTimeout>;
+      const next = () => {
+        timer = setTimeout(() => {
+          i = (i + 1) % sequence.length;
+          setStep(i);
+          next();
+        }, sequence[i][1]);
+      };
+      next();
+      return () => {
+        clearTimeout(timer);
+        setStep(0);
+      };
+    }, [sequence, reduce]),
+  );
+  return reduce ? 'idle' : (sequence[step]?.[0] ?? 'idle');
+}
+
 export interface RetroAvatarProps {
   /** User.avatar: 'retro:<Character>' or an older image path. */
   avatar: string | null | undefined;
@@ -70,6 +98,7 @@ export function RetroAvatar({ avatar, tier, size, cue, bubbleSide = 'left' }: Re
   const [hiddenCueId, setHiddenCueId] = useState<number | null>(null);
   const line = cue && cue.id !== hiddenCueId ? cue.line : null;
   const character = retroCharacter(avatar);
+  const frame = useSpriteFrame(character ? AVATAR_SPRITES[character].sequence : STILL, reduce);
 
   useEffect(() => {
     if (!cue) return;
@@ -97,7 +126,11 @@ export function RetroAvatar({ avatar, tier, size, cue, bubbleSide = 'left' }: Re
   return (
     <View style={{ width: size, height: size }}>
       <Animated.View style={[styles.fill, { transform }]}>
-        {character ? <PixelIcon name={retroSprite(character, tier)} size={size} /> : <Image source={avatarSource(avatar)} style={styles.fill} accessibilityIgnoresInvertColors />}
+        {character ? (
+          <AvatarSprite character={character} mood={TIER_MOOD[tier]} frame={frame} size={size} />
+        ) : (
+          <Image source={avatarSource(avatar)} style={styles.fill} accessibilityIgnoresInvertColors />
+        )}
       </Animated.View>
       {line ? (
         <Animated.View pointerEvents="none" style={[styles.bubble, bubbleSide === 'right' ? styles.bubbleRight : styles.bubbleLeft, { top: size + ms(space[2]), opacity: bubbleOpacity }]}>

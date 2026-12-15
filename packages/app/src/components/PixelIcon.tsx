@@ -2,37 +2,19 @@ import { memo } from 'react';
 import { ms } from 'react-native-size-matters';
 import Svg, { Path } from 'react-native-svg';
 import { PIXEL_ICONS, PixelIconName, SPRITE_HIGHLIGHT, SPRITE_OUTLINE } from '../lib/pixelIcons';
+import { buildSpritePaths, type SpritePath } from '../lib/spritePaths';
 
 export type { PixelIconName };
-
-interface SpritePath {
-  readonly key: string;
-  readonly fill: string;
-  readonly d: string;
-}
 
 const GRID = 16;
 const DEFAULT_SIZE = ms(16);
 const pathCache = new Map<PixelIconName, SpritePath[]>();
 
-// One path per palette color, one 1px-tall rect per horizontal run of that color. Built once per icon.
 const spritePaths = (name: PixelIconName): SpritePath[] => {
   const cached = pathCache.get(name);
   if (cached) return cached;
   const { palette, rows } = PIXEL_ICONS[name];
-  const fills: Record<string, string> = { k: SPRITE_OUTLINE, w: SPRITE_HIGHLIGHT, ...palette };
-  const runs = new Map<string, string>();
-  rows.forEach((row, y) => {
-    let x = 0;
-    while (x < row.length) {
-      const key = row[x];
-      let end = x + 1;
-      while (end < row.length && row[end] === key) end++;
-      if (key !== '.') runs.set(key, `${runs.get(key) ?? ''}M${x} ${y}h${end - x}v1h${x - end}z`);
-      x = end;
-    }
-  });
-  const paths = [...runs].map(([key, d]) => ({ key, fill: fills[key], d }));
+  const paths = buildSpritePaths(rows, { k: SPRITE_OUTLINE, w: SPRITE_HIGHLIGHT, ...palette });
   pathCache.set(name, paths);
   return paths;
 };
