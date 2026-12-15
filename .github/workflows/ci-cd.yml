@@ -70,6 +70,8 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: write
+      id-token: write
+      attestations: write
     steps:
       - uses: actions/checkout@v4
 
@@ -96,7 +98,16 @@ jobs:
           URL=$(eas build --platform android --profile preview --non-interactive --wait --json | jq -r '.[0].artifacts.buildUrl')
           curl -fL "$URL" -o pocket-pixel.apk
 
-      - name: Attach APK to release
+      - name: Write checksum
+        working-directory: packages/app
+        run: sha256sum pocket-pixel.apk > pocket-pixel.apk.sha256
+
+      - name: Attest APK provenance
+        uses: actions/attest-build-provenance@v2
+        with:
+          subject-path: packages/app/pocket-pixel.apk
+
+      - name: Attach APK and checksum to release
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release upload "${{ needs.release.outputs.tag }}" packages/app/pocket-pixel.apk
+        run: gh release upload "${{ needs.release.outputs.tag }}" packages/app/pocket-pixel.apk packages/app/pocket-pixel.apk.sha256
