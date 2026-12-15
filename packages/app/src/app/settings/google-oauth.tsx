@@ -32,13 +32,12 @@ export default function GmailSettingsScreen() {
   const [typedEmail, setTypedEmail] = useState<string | null>(null);
   const [appPassword, setAppPassword] = useState('');
 
-  const [labels, setLabels] = useState<GmailLabelDto[]>([]);
   const [tags, setTags] = useState<TagDto[]>([]);
   const [vaults, setVaults] = useState<VaultDto[]>([]);
   const [watchers, setWatchers] = useState<VaultGmailWatcherDto[]>([]);
   const [watchLoading, setWatchLoading] = useState(true);
 
-  // Loads the connection state and, once connected, the labels, vaults, tags and watchers. Reused after a watcher is saved/removed.
+  // Loads the connection state and, once connected, the vaults, tags and watchers (all local, so no IMAP login is needed to show the page). Reused after a watcher is saved/removed.
   const load = useCallback(async (): Promise<void> => {
     const nextStatus = await gmailService.getStatus(userId);
     setStatus(nextStatus);
@@ -46,13 +45,7 @@ export default function GmailSettingsScreen() {
 
     setWatchLoading(true);
     try {
-      const [labelList, vaultList, watcherList, tagList] = await Promise.all([
-        gmailService.listLabels(userId),
-        vaultsService.list(userId),
-        vaultWatchersService.listForUser(userId),
-        tagsService.list(userId),
-      ]);
-      setLabels(labelList);
+      const [vaultList, watcherList, tagList] = await Promise.all([vaultsService.list(userId), vaultWatchersService.listForUser(userId), tagsService.list(userId)]);
       setVaults(vaultList);
       setWatchers(watcherList);
       setTags(tagList);
@@ -65,7 +58,7 @@ export default function GmailSettingsScreen() {
     load().catch((err) => {
       logger.error('Load Gmail settings failed', { err });
       setError(errorMessage(err));
-      // A rejected app password inside listLabels flips the stored status to reconnect; show that.
+      // A rejected app password flips the stored status to reconnect; show that.
       gmailService.getStatus(userId).then(setStatus, () => undefined);
     });
   }, [load, userId]);
@@ -109,7 +102,17 @@ export default function GmailSettingsScreen() {
 
   const reconnectRequired = status?.reconnectRequired ?? false;
   const connected = (status?.connected ?? false) && !reconnectRequired;
-  const watchedLabels = useMemo(() => labels.filter((label) => watchers.some((w) => w.gmailLabelId === label.id)), [labels, watchers]);
+  // Built from the saved listeners, so the recent emails do not wait for a folder listing from Gmail.
+  const watchedLabels = useMemo<GmailLabelDto[]>(() => [...new Map(watchers.map((w) => [w.gmailLabelId, { id: w.gmailLabelId, name: w.gmailLabelName ?? w.gmailLabelId }])).values()], [watchers]);
+
+  // The recent emails list is now the first IMAP call on this screen, so a rejected app password surfaces there.
+  const handleRecentError = useCallback(
+    (message: string): void => {
+      setError(message);
+      gmailService.getStatus(userId).then(setStatus, () => undefined);
+    },
+    [userId],
+  );
 
   return (
     <ScrollView
@@ -189,14 +192,14 @@ export default function GmailSettingsScreen() {
             ) : (
               <View style={styles.cards}>
                 {vaults.map((vault) => (
-                  <VaultWatcherCard key={vault.id} vault={vault} watchers={watchers.filter((w) => w.vaultId === vault.id)} labels={labels} />
+                  <VaultWatcherCard key={vault.id} vault={vault} watchers={watchers.filter((w) => w.vaultId === vault.id)} labels={watchedLabels} />
                 ))}
               </View>
             )}
           </View>
         )}
 
-        {connected && !watchLoading && <RecentEmailsSection labels={watchedLabels} vaults={vaults} tags={tags} onError={setError} />}
+        {connected && !watchLoading && <RecentEmailsSection labels={watchedLabels} vaults={vaults} tags={tags} onError={handleRecentError} />}
       </SettingsWindow>
     </ScrollView>
   );
