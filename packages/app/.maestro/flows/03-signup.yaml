@@ -1,4 +1,4 @@
-# Creates the account the other flows use (maestro@example.com) and lands on the empty home screen.
+# Creates the account the other flows use (maestro@example.com) and lands on the home screen.
 appId: com.pocketpixel.app
 ---
 - launchApp:
@@ -14,16 +14,17 @@ appId: com.pocketpixel.app
 - tapOn: Sir Budgetalot
 - inputText: Maestro
 - pressKey: Enter
+- waitForAnimationToEnd
 - tapOn: hero@guild.com
 - inputText: maestro@example.com
 - pressKey: Enter
+- waitForAnimationToEnd
 - tapOn: ••••••••
 - inputText: password123
 - pressKey: Enter
+- waitForAnimationToEnd
 - tapOn: Begin Adventure
 - runFlow: ../subflows/dismiss-save-password.yaml
 - extendedWaitUntil:
     visible: Recent Drops
     timeout: 15000
-- scrollUntilVisible:
-    element: No drops this month

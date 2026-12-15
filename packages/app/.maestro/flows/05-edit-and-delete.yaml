@@ -1,11 +1,10 @@
 # Renames the expense that 04 logged, then deletes it.
-# The row sits below the fold, and the first tap after a scroll is swallowed on iOS, so tap plain text before each row tap.
+# The row starts under the tab bar, and Maestro counts it as visible, so scroll by hand before tapping it.
 appId: com.pocketpixel.app
 ---
 - runFlow: ../subflows/launch.yaml
-- scrollUntilVisible:
-    element: Edit Coffee
-- tapOn: Recent Drops
+- scroll
+- waitForAnimationToEnd
 - tapOn: Edit Coffee
 - extendedWaitUntil:
     visible: Edit Transaction
@@ -14,13 +13,22 @@ appId: com.pocketpixel.app
 - eraseText: 20
 - inputText: Latte
 - pressKey: Enter
+- waitForAnimationToEnd
 - tapOn: SAVE CHANGES
-- scrollUntilVisible:
-    element: Edit Latte
+- extendedWaitUntil:
+    visible: Edit Latte
+    timeout: 10000
 - assertNotVisible: Edit Coffee
-- tapOn: Recent Drops
+- scroll
+- waitForAnimationToEnd
+- runFlow: ../subflows/dismiss-log-toast.yaml
 - tapOn: Edit Latte
+- extendedWaitUntil:
+    visible: DELETE TRANSACTION
+    timeout: 10000
 - tapOn: DELETE TRANSACTION
 - tapOn: CONFIRM
-- scrollUntilVisible:
-    element: No drops this month
+- scroll
+- extendedWaitUntil:
+    visible: No drops this month
+    timeout: 10000
