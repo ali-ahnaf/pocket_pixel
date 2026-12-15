@@ -1,5 +1,6 @@
 import { AVATARS } from '@expense-tracker/shared';
 import type { ImageSourcePropType } from 'react-native';
+import { AVATAR_SPRITES, type AvatarCharacter, type AvatarMood } from './avatars';
 import type { PixelIconName } from './pixelIcons';
 import type { WealthEvent, WealthTier } from './wealth';
 
@@ -127,14 +128,13 @@ const AVATAR_SOURCES: Record<string, ImageSourcePropType> = {
 export const avatarSource = (avatar?: string | null): ImageSourcePropType => AVATAR_SOURCES[avatar ?? ''] ?? AVATAR_SOURCES[AVATARS[0]];
 
 // App-only pixel characters, stored in User.avatar as 'retro:<Character>'. Old image paths above still render.
-export const RETRO_CHARACTERS = ['Knight', 'Mage', 'Robot', 'Cat'] as const;
-export type RetroCharacter = (typeof RETRO_CHARACTERS)[number];
+export type RetroCharacter = AvatarCharacter;
+export const RETRO_CHARACTERS = Object.keys(AVATAR_SPRITES) as RetroCharacter[];
 export const RETRO_AVATARS: readonly string[] = RETRO_CHARACTERS.map((c) => `retro:${c}`);
 
 export const retroCharacter = (avatar?: string | null): RetroCharacter | null => RETRO_CHARACTERS.find((c) => avatar === `retro:${c}`) ?? null;
 
-const TIER_MOOD: Record<WealthTier, 'Happy' | 'Neutral' | 'Sad'> = { broke: 'Sad', tight: 'Neutral', comfy: 'Happy', rich: 'Happy' };
-export const retroSprite = (character: RetroCharacter, tier: WealthTier): PixelIconName => `Avatar${character}${TIER_MOOD[tier]}`;
+export const TIER_MOOD: Record<WealthTier, AvatarMood> = { broke: 'sad', tight: 'neutral', comfy: 'happy', rich: 'happy' };
 
 /** Treasure shown beside the avatar, richest first. */
 export const TIER_LOOT: Record<WealthTier, PixelIconName[]> = {
