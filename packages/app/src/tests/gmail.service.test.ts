@@ -1,5 +1,6 @@
 import { AppDataSource } from '../db/data-source';
 import { initDatabase } from '../db/init';
+import { AchievementAward } from '../entities/AchievementAward.entity';
 import { Expense } from '../entities/Expense.entity';
 import { Tag } from '../entities/Tag.entity';
 import { TransactionTag } from '../entities/TransactionTag.entity';
@@ -21,6 +22,7 @@ import {
 } from '../repositories';
 import { AiService, type OpenRouterClient } from '../services/ai.service';
 import { EmailTemplatesService } from '../services/email-templates.service';
+import { GamificationService } from '../services/gamification.service';
 import { GmailService } from '../services/gmail.service';
 import { PreferencesService } from '../services/preferences.service';
 import { PendingGmailExpenseService } from '../services/pending-gmail-expense.service';
@@ -160,9 +162,9 @@ describe('Gmail on device', () => {
     const preferencesRepo = new PreferencesRepository();
     transactions = new TransactionsService(new TransactionsRepository(), new VaultsRepository());
 
-    gmail = new GmailService(store, watcherRepo, pendingRepo, openSession, templatesRepo, tagsRepo, transactions);
+    gmail = new GmailService(store, watcherRepo, pendingRepo, openSession, templatesRepo, tagsRepo, transactions, new GamificationService());
     watchers = new VaultWatchersService(watcherRepo, new VaultsRepository());
-    pending = new PendingGmailExpenseService(pendingRepo, tagsRepo, gmail, new AiService(aiStore, client), transactions, templatesRepo, preferencesRepo, watcherRepo);
+    pending = new PendingGmailExpenseService(pendingRepo, tagsRepo, gmail, new AiService(aiStore, client), transactions, templatesRepo, preferencesRepo, watcherRepo, new GamificationService());
     templates = new EmailTemplatesService(templatesRepo, watcherRepo, tagsRepo);
     preferences = new PreferencesService(preferencesRepo);
   });
@@ -443,6 +445,7 @@ describe('Gmail on device', () => {
     const created = await AppDataSource.getRepository(Expense).findOneByOrFail({ userId, title: 'Cafe One' });
     expect(created).toMatchObject({ vaultId: debitVault.id, type: 'expense', date: '2026-10-12' });
     expect(Number(created.amount)).toBe(450);
+    expect(await AppDataSource.getRepository(AchievementAward).findOneBy({ userId, achievementId: 'daily_log' })).toMatchObject({ xp: 10 });
     expect((await pending.list(userId)).some((i) => i.id === item.id)).toBe(false);
   });
 

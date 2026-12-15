@@ -12,6 +12,7 @@ import { PendingGmailExpense } from '../entities/PendingGmailExpense.entity';
 import { Adventure } from '../entities/Adventure.entity';
 import { AdventureItem } from '../entities/AdventureItem.entity';
 import { EmailTemplate } from '../entities/EmailTemplate.entity';
+import { AchievementAward } from '../entities/AchievementAward.entity';
 import { InitialSchema1791849600000 } from '../migrations/1791849600000-InitialSchema';
 import { AddGmailWatchers1791936000000 } from '../migrations/1791936000000-AddGmailWatchers';
 import { AddWatcherTransactionDay1792022400000 } from '../migrations/1792022400000-AddWatcherTransactionDay';
@@ -28,12 +29,28 @@ import { AddSmsListeners1792886400000 } from '../migrations/1792886400000-AddSms
 import { AddEmailTemplateType1792972800000 } from '../migrations/1792972800000-AddEmailTemplateType';
 import { WipeGmailForImap1793059200000 } from '../migrations/1793059200000-WipeGmailForImap';
 import { AddEmailTemplateTagIds1793145600000 } from '../migrations/1793145600000-AddEmailTemplateTagIds';
+import { AddAchievementAwards1793232000000 } from '../migrations/1793232000000-AddAchievementAwards';
 
 // Stands in for src/db/data-source.ts under Jest (see moduleNameMapper). Each test file gets its own in-memory DB.
 export const AppDataSource = new DataSource({
   type: 'better-sqlite3',
   database: ':memory:',
-  entities: [User, Expense, Vault, Tag, TransactionTag, RecurringOccurrenceSkip, Debt, UserPreference, VaultGmailWatcher, PendingGmailExpense, Adventure, AdventureItem, EmailTemplate],
+  entities: [
+    User,
+    Expense,
+    Vault,
+    Tag,
+    TransactionTag,
+    RecurringOccurrenceSkip,
+    Debt,
+    UserPreference,
+    VaultGmailWatcher,
+    PendingGmailExpense,
+    Adventure,
+    AdventureItem,
+    EmailTemplate,
+    AchievementAward,
+  ],
   migrations: [
     InitialSchema1791849600000,
     AddGmailWatchers1791936000000,
@@ -51,6 +68,7 @@ export const AppDataSource = new DataSource({
     AddEmailTemplateType1792972800000,
     WipeGmailForImap1793059200000,
     AddEmailTemplateTagIds1793145600000,
+    AddAchievementAwards1793232000000,
   ],
   migrationsRun: true,
   synchronize: false,

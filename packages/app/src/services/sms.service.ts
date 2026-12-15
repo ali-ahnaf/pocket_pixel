@@ -8,7 +8,8 @@ import { TagsRepository } from '../repositories/tags.repository';
 import { VaultGmailWatchersRepository } from '../repositories/vault-gmail-watchers.repository';
 import { emailTemplatesRepository, pendingGmailExpenseRepository, tagsRepository, vaultGmailWatchersRepository } from '../repositories';
 import type { TransactionsService } from './transactions.service';
-import { logger, transactionsService } from '.';
+import type { GamificationService } from './gamification.service';
+import { gamificationService, logger, transactionsService } from '.';
 
 export interface SmsSyncResult {
   /** SMS added to the review queue. */
@@ -43,6 +44,7 @@ export class SmsService {
     private readonly templates: EmailTemplatesRepository = emailTemplatesRepository,
     private readonly tags: TagsRepository = tagsRepository,
     private readonly transactions: TransactionsService = transactionsService,
+    private readonly gamification: GamificationService = gamificationService,
   ) {}
 
   /** False on iOS and in builds without the native module. */
@@ -142,6 +144,7 @@ export class SmsService {
       const { title, amount, type, date, tagIds: matchedTagIds } = matched.parsed;
       const finalTagIds = matchedTagIds.length > 0 ? matchedTagIds : await this.transactions.tagIdsFromHistory(userId, title);
       await this.transactions.create(userId, { title, amount, type, date, tagIds: finalTagIds, vaultId: watcher.vaultId });
+      await this.gamification.recordImport(userId);
       await this.pending.softDelete(userId, pendingId);
       logger.info('Logged SMS from template', { userId, templateId: matched.template.id });
       return true;

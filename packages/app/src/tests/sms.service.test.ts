@@ -1,5 +1,6 @@
 import { AppDataSource } from '../db/data-source';
 import { initDatabase } from '../db/init';
+import { AchievementAward } from '../entities/AchievementAward.entity';
 import { Expense } from '../entities/Expense.entity';
 import { Tag } from '../entities/Tag.entity';
 import { TransactionTag } from '../entities/TransactionTag.entity';
@@ -21,6 +22,7 @@ import {
 } from '../repositories';
 import { EmailTemplatesService } from '../services/email-templates.service';
 import { PendingGmailExpenseService } from '../services/pending-gmail-expense.service';
+import { GamificationService } from '../services/gamification.service';
 import { SmsService } from '../services/sms.service';
 import { TransactionsService } from '../services/transactions.service';
 import { VaultWatchersService } from '../services/vault-watchers.service';
@@ -88,7 +90,7 @@ describe('SMS on device', () => {
     const templatesRepo = new EmailTemplatesRepository();
     transactions = new TransactionsService(new TransactionsRepository(), new VaultsRepository());
 
-    sms = new SmsService(inbox, cursors, watcherRepo, pendingRepo, templatesRepo, tagsRepo, transactions);
+    sms = new SmsService(inbox, cursors, watcherRepo, pendingRepo, templatesRepo, tagsRepo, transactions, new GamificationService());
     watchers = new VaultWatchersService(watcherRepo, new VaultsRepository());
     templates = new EmailTemplatesService(templatesRepo, watcherRepo, tagsRepo);
     pending = new PendingGmailExpenseService(pendingRepo, tagsRepo, {} as GmailService, {} as AiService, transactions, templatesRepo, new PreferencesRepository());
@@ -147,6 +149,8 @@ describe('SMS on device', () => {
     expect(expenses).toHaveLength(1);
     expect(expenses[0]).toMatchObject({ title: 'Shwapno', amount: 1250.5, vaultId: cardVault.id });
     expect(await pending.list(userId)).toEqual([]);
+    // Only the first sync logged, so the day was awarded once.
+    expect(await AppDataSource.getRepository(AchievementAward).findBy({ userId, achievementId: 'daily_log' })).toEqual([expect.objectContaining({ xp: 10 })]);
   });
 
   it('tags an untagged template match like the latest tagged transaction with the same title', async () => {

@@ -16,3 +16,4 @@ export * from './pending-expenses';
 export * from './adventures';
 export * from './email-templates';
 export * from './contributors';
+export * from './gamification';

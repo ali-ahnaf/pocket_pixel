@@ -12,7 +12,8 @@ import { emailTemplatesRepository, pendingGmailExpenseRepository, preferencesRep
 import type { AiService, EmailExtractOutcome } from './ai.service';
 import type { GmailService } from './gmail.service';
 import type { TransactionsService } from './transactions.service';
-import { aiService, gmailService, logger, transactionsService } from '.';
+import type { GamificationService } from './gamification.service';
+import { aiService, gamificationService, gmailService, logger, transactionsService } from '.';
 
 /**
  * Business logic for the Gmail bank-alert review queue. Port of
@@ -30,6 +31,7 @@ export class PendingGmailExpenseService {
     private readonly templates: EmailTemplatesRepository = emailTemplatesRepository,
     private readonly preferences: PreferencesRepository = preferencesRepository,
     private readonly watchers: VaultGmailWatchersRepository = vaultGmailWatchersRepository,
+    private readonly gamification: GamificationService = gamificationService,
   ) {}
 
   async list(userId: string): Promise<PendingGmailExpenseDto[]> {
@@ -106,6 +108,7 @@ export class PendingGmailExpenseService {
 
     const { title, amount, type, date, tagIds } = outcome.parsed;
     await this.transactions.create(userId, { title, amount, type, date, tagIds, vaultId: row.vaultId });
+    await this.gamification.recordImport(userId);
     await this.resolve(userId, id);
     return outcome;
   }
@@ -121,6 +124,7 @@ export class PendingGmailExpenseService {
     if (outcome.status === 'success' && create) {
       const { title, amount, type, date, tagIds } = outcome.parsed;
       await this.transactions.create(userId, { title, amount, type, date, tagIds, vaultId: watcher.vaultId });
+      await this.gamification.recordImport(userId);
     }
     return { outcome, vaultId: watcher.vaultId };
   }

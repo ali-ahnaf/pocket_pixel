@@ -15,6 +15,7 @@ const RESTORED_TABLES = [
   'pending_gmail_expenses',
   'adventures',
   'adventure_items',
+  'achievement_awards',
 ] as const;
 type RestoredTable = (typeof RESTORED_TABLES)[number];
 

@@ -18,6 +18,7 @@ import { AdventuresService } from './adventures.service';
 import { EmailTemplatesService } from './email-templates.service';
 import { SmsService } from './sms.service';
 import { ContributorsService } from './contributors.service';
+import { GamificationService } from './gamification.service';
 
 export const logger = new Logger();
 export const transactionsService = new TransactionsService();
@@ -26,6 +27,8 @@ export const tagsService = new TagsService();
 export const vaultsService = new VaultsService();
 export const debtsService = new DebtsService();
 export const analyticsService = new AnalyticsService();
+// Its defaults are the repository singletons, so its position among the services does not matter.
+export const gamificationService = new GamificationService();
 export const recurringService = new RecurringService();
 export const preferencesService = new PreferencesService();
 // Built before aiService, whose wizard defaults read it.
@@ -64,4 +67,5 @@ export {
   EmailTemplatesService,
   SmsService,
   ContributorsService,
+  GamificationService,
 };

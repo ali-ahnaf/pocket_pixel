@@ -12,7 +12,8 @@ import { TagsRepository } from '../repositories/tags.repository';
 import { VaultGmailWatchersRepository } from '../repositories/vault-gmail-watchers.repository';
 import { emailTemplatesRepository, pendingGmailExpenseRepository, tagsRepository, vaultGmailWatchersRepository } from '../repositories';
 import type { TransactionsService } from './transactions.service';
-import { logger, transactionsService } from '.';
+import type { GamificationService } from './gamification.service';
+import { gamificationService, logger, transactionsService } from '.';
 
 export interface GmailSyncResult {
   /** Emails added to the review queue. */
@@ -85,6 +86,7 @@ export class GmailService {
     private readonly templates: EmailTemplatesRepository = emailTemplatesRepository,
     private readonly tags: TagsRepository = tagsRepository,
     private readonly transactions: TransactionsService = transactionsService,
+    private readonly gamification: GamificationService = gamificationService,
   ) {}
 
   /** Same shape as the web's OAuth status. There is no client id/secret to bring, so `configured` is always true. */
@@ -283,6 +285,7 @@ export class GmailService {
       const { title, amount, type, date, tagIds } = matched.parsed;
       const finalTagIds = tagIds.length > 0 ? tagIds : await this.transactions.tagIdsFromHistory(userId, title);
       await this.transactions.create(userId, { title, amount, type, date, tagIds: finalTagIds, vaultId: watcher.vaultId });
+      await this.gamification.recordImport(userId);
       await this.pending.softDelete(userId, pendingId);
       logger.info('Logged Gmail email from template', { userId, templateId: matched.template.id });
       return true;

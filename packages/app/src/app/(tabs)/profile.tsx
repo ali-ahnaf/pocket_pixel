@@ -1,4 +1,4 @@
-import type { CreateRecurringInput, CreateTagInput, CreateVaultInput, RecurringDto, TagDto, VaultDto } from '@expense-tracker/shared';
+import type { CreateRecurringInput, CreateTagInput, CreateVaultInput, GamificationProgressDto, RecurringDto, TagDto, VaultDto } from '@expense-tracker/shared';
 import { useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { Alert, Pressable, SectionList, type SectionListRenderItem, StyleSheet, Text, View } from 'react-native';
@@ -9,6 +9,7 @@ import { Button } from '../../components/Button';
 import { Card } from '../../components/Card';
 import { Input } from '../../components/Input';
 import { ConfirmDeleteSheet } from '../../components/profile/ConfirmDeleteSheet';
+import { LevelCard } from '../../components/profile/LevelCard';
 import { DeleteVaultSheet } from '../../components/profile/DeleteVaultSheet';
 import { QuestRow } from '../../components/profile/QuestRow';
 import { RecurringQuestSheet } from '../../components/profile/RecurringQuestSheet';
@@ -21,7 +22,7 @@ import { useLocalUserId } from '../../hooks/DatabaseProvider';
 import { useUser } from '../../hooks/useUser';
 import { useWealth } from '../../hooks/useWealth';
 import { RETRO_AVATARS, TIER_LABEL } from '../../lib/static';
-import { logger, recurringService, tagsService, usersService, vaultsService } from '../../services';
+import { gamificationService, logger, recurringService, tagsService, usersService, vaultsService } from '../../services';
 import { color, font, shadow, gutter, space, text } from '../../theme';
 import { PixelIcon } from '../../components/PixelIcon';
 import { Loot, RetroAvatar } from '../../components/RetroAvatar';
@@ -60,6 +61,7 @@ export default function ProfileScreen() {
   const [vaults, setVaults] = useState<VaultDto[]>([]);
   const [tags, setTags] = useState<TagDto[]>([]);
   const [quests, setQuests] = useState<RecurringDto[]>([]);
+  const [progress, setProgress] = useState<GamificationProgressDto | null>(null);
   const [open, setOpen] = useState({ profile: true, vaults: false, quests: false, tags: false });
   const [tagSearch, setTagSearch] = useState('');
   const [draftName, setDraftName] = useState<string | null>(null);
@@ -74,8 +76,9 @@ export default function ProfileScreen() {
   // Reload on focus so vaults or tags added from other tabs show up.
   useFocusEffect(
     useCallback(() => {
-      Promise.all([vaultsService.list(userId), tagsService.list(userId), recurringService.list(userId)])
-        .then(([v, t, q]) => {
+      Promise.all([vaultsService.list(userId), tagsService.list(userId), recurringService.list(userId), gamificationService.progress(userId)])
+        .then(([v, t, q, p]) => {
+          setProgress(p);
           setVaults(v);
           setTags(t);
           setQuests(q);
@@ -172,6 +175,7 @@ export default function ProfileScreen() {
               </View>
               <Loot tier={tier} size={ms(32)} />
             </View>
+            {progress && <LevelCard progress={progress} />}
             <Input label="Player Name" value={playerName} onChangeText={setDraftName} />
             <Button label="Save changes" onPress={saveProfile} />
           </Card>

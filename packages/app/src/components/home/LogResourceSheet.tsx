@@ -5,7 +5,7 @@ import { Pressable, ScrollView, StyleSheet, Text, TextInput, useWindowDimensions
 import { ms } from 'react-native-size-matters';
 import { useLocalUserId } from '../../hooks/DatabaseProvider';
 import { useDisplaySettings } from '../../hooks/useDisplaySettings';
-import { aiService, logger, transactionsService } from '../../services';
+import { aiService, gamificationService, logger, transactionsService } from '../../services';
 import { color, font, shadow, space, text } from '../../theme';
 import { BottomSheetModal } from '../BottomSheetModal';
 import { Button } from '../Button';
@@ -19,6 +19,8 @@ import { VaultSelect } from './VaultSelect';
 import { IconText } from '../IconText';
 import { PixelDatePicker } from '../PixelDatePicker';
 import { toIsoDate } from '../../lib/formatters';
+import { awardMessage } from '../../lib/gamification';
+import { showToast } from '../Toast';
 
 export interface LogResourceSheetProps {
   vaults: VaultDto[];
@@ -94,6 +96,16 @@ export function LogResourceSheet({ vaults, tags, selectedMonth, selectedYear, pr
     }
   };
 
+  // The transaction is already saved, so a failure here must not fail the log.
+  const awardXp = async (): Promise<void> => {
+    try {
+      const message = awardMessage(await gamificationService.recordLog(userId));
+      if (message) showToast(message);
+    } catch (err) {
+      logger.error('Award XP failed', { err });
+    }
+  };
+
   const submit = async (close: () => void): Promise<void> => {
     if (!amount || isSubmitting || (isTransfer && !canTransfer)) return;
     setIsSubmitting(true);
@@ -110,6 +122,7 @@ export function LogResourceSheet({ vaults, tags, selectedMonth, selectedYear, pr
         await transactionsService.createTransferTransaction(userId, { ...input, targetVaultId });
       } else {
         await transactionsService.create(userId, input);
+        await awardXp();
       }
       onSuccess();
       close();
