@@ -10,6 +10,10 @@ export interface PixelDatePickerProps {
   /** YYYY-MM-DD, or '' for no date. */
   value: string;
   onChange: (value: string) => void;
+  /** Smaller trigger for rows of chips. */
+  compact?: boolean;
+  /** Highlights the trigger, e.g. when the date is not one of the row's presets. */
+  active?: boolean;
 }
 
 const WEEKDAYS = ['S', 'M', 'T', 'W', 'T', 'F', 'S'];
@@ -26,7 +30,7 @@ const buildCalendarDays = (viewDate: Date): Date[] => {
 };
 
 // Ported from packages/ui/src/components/PixelDatePicker.tsx. The web popover opens as a bottom sheet here.
-export function PixelDatePicker({ value, onChange }: PixelDatePickerProps) {
+export function PixelDatePicker({ value, onChange, compact = false, active = false }: PixelDatePickerProps) {
   const selected = parseDate(value);
   const todayIso = toIsoDate(new Date());
   const [viewDate, setViewDate] = useState<Date | null>(null);
@@ -35,8 +39,13 @@ export function PixelDatePicker({ value, onChange }: PixelDatePickerProps) {
 
   return (
     <>
-      <Pressable accessibilityRole="button" accessibilityLabel="Change date" onPress={() => setViewDate(selected ?? new Date())} style={({ pressed }) => [styles.trigger, pressed && styles.pressed]}>
-        <PixelIcon name="Calendar" size={ms(24)} />
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel="Change date"
+        onPress={() => setViewDate(selected ?? new Date())}
+        style={({ pressed }) => [styles.trigger, compact && styles.compact, active && styles.active, pressed && styles.pressed]}
+      >
+        <PixelIcon name="Calendar" size={ms(compact ? 18 : 24)} />
       </Pressable>
 
       {viewDate ? (
@@ -125,6 +134,8 @@ const styles = StyleSheet.create({
     borderColor: color.border,
     boxShadow: shadow.input,
   },
+  compact: { width: ms(40), height: ms(40), borderWidth: ms(3) },
+  active: { borderColor: color.primary },
   pressed: { transform: [{ translateY: 2 }] },
   header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   month: { fontFamily: font.heading, fontSize: ms(18), color: color.primary, textTransform: 'uppercase' },

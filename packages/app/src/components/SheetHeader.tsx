@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { ms } from 'react-native-size-matters';
 import { color, font, space, text } from '../theme';
@@ -7,12 +8,14 @@ export interface SheetHeaderProps {
   title: string;
   icon?: PixelIconName;
   danger?: boolean;
+  /** Rendered between the title and the close button. */
+  accessory?: ReactNode;
   /** Pass the `close` from BottomSheetModal's children so the sheet animates out. */
   onClose: () => void;
 }
 
 // Title row with the square close button that the web modals share.
-export function SheetHeader({ title, icon, danger = false, onClose }: SheetHeaderProps) {
+export function SheetHeader({ title, icon, danger = false, accessory, onClose }: SheetHeaderProps) {
   return (
     <View style={styles.row}>
       <View style={styles.titleRow}>
@@ -21,6 +24,7 @@ export function SheetHeader({ title, icon, danger = false, onClose }: SheetHeade
           {title}
         </Text>
       </View>
+      {accessory}
       <Pressable accessibilityRole="button" accessibilityLabel="Close" hitSlop={4} onPress={onClose} style={({ pressed }) => [styles.close, pressed && styles.pressed]}>
         <PixelIcon name="X" size={ms(24)} />
       </Pressable>

@@ -15,13 +15,17 @@ export interface TagPickerProps {
   onChange: (selected: TagDto[]) => void;
   /** The log sheet stores new tag names in upper case, the edit sheet keeps them as typed. */
   uppercase?: boolean;
+  /** Smaller chip text and icons, for the log sheet. */
+  compact?: boolean;
 }
 
 const SUGGESTION_LIMIT = 5;
 
 // Selected chips, search input, up to 5 suggestions and "CREATE:" chip, shared by the log and edit sheets on the web.
 // An empty search shows the most recently used tags; typing searches all tags.
-export function TagPicker({ tags, selected, onChange, uppercase = false }: TagPickerProps) {
+export function TagPicker({ tags, selected, onChange, uppercase = false, compact = false }: TagPickerProps) {
+  const iconSize = ms(compact ? 12 : 16);
+  const glyphSize = ms(compact ? 8 : 12);
   const userId = useLocalUserId();
   const [available, setAvailable] = useState(tags);
   const [recentIds, setRecentIds] = useState<string[]>([]);
@@ -75,11 +79,11 @@ export function TagPicker({ tags, selected, onChange, uppercase = false }: TagPi
               accessibilityRole="button"
               accessibilityLabel={`Remove tag ${tag.name}`}
               onPress={() => toggle(tag)}
-              style={({ pressed }) => [styles.selectedChip, { backgroundColor: tag.backgroundColor ?? color.outline }, pressed && styles.pressed]}
+              style={({ pressed }) => [styles.selectedChip, compact && styles.compactChip, { backgroundColor: tag.backgroundColor ?? color.outline }, pressed && styles.pressed]}
             >
-              <PixelIcon name={toPixelIcon(tag.icon || 'Hash')} />
-              <Text style={styles.selectedText}>{tag.name}</Text>
-              <PixelIcon name="X" size={ms(12)} />
+              <PixelIcon name={toPixelIcon(tag.icon || 'Hash')} size={iconSize} />
+              <Text style={[styles.selectedText, compact && styles.compactText]}>{tag.name}</Text>
+              <PixelIcon name="X" size={glyphSize} />
             </Pressable>
           ))}
         </View>
@@ -105,11 +109,11 @@ export function TagPicker({ tags, selected, onChange, uppercase = false }: TagPi
                 accessibilityRole="button"
                 accessibilityLabel={`Add tag ${tag.name}`}
                 onPress={() => toggle(tag)}
-                style={({ pressed }) => [styles.suggestion, { backgroundColor: `${tint}20`, borderColor: tint }, pressed && styles.pressed]}
+                style={({ pressed }) => [styles.suggestion, compact && styles.compactChip, { backgroundColor: `${tint}20`, borderColor: tint }, pressed && styles.pressed]}
               >
-                <PixelIcon name={toPixelIcon(tag.icon || 'Hash')} />
-                <Text style={[styles.suggestionText, { color: tint }]}>{tag.name}</Text>
-                <PixelIcon name="Plus" size={ms(12)} />
+                <PixelIcon name={toPixelIcon(tag.icon || 'Hash')} size={iconSize} />
+                <Text style={[styles.suggestionText, compact && styles.compactText, { color: tint }]}>{tag.name}</Text>
+                <PixelIcon name="Plus" size={glyphSize} />
               </Pressable>
             );
           })}
@@ -117,8 +121,8 @@ export function TagPicker({ tags, selected, onChange, uppercase = false }: TagPi
       )}
 
       {showCreate && (
-        <Pressable accessibilityRole="button" onPress={submit} style={({ pressed }) => [styles.create, pressed && styles.pressed]}>
-          <Text style={styles.createText}>CREATE: {typed} +</Text>
+        <Pressable accessibilityRole="button" onPress={submit} style={({ pressed }) => [styles.create, compact && styles.compactCreate, pressed && styles.pressed]}>
+          <Text style={[styles.createText, compact && styles.compactText]}>CREATE: {typed} +</Text>
         </Pressable>
       )}
     </View>
@@ -142,6 +146,9 @@ const styles = StyleSheet.create({
   selectedText: { fontFamily: font.mono, fontSize: ms(12), color: color.onSurface },
   suggestion: { flexDirection: 'row', alignItems: 'center', gap: ms(space[1]), borderWidth: ms(4), paddingHorizontal: ms(space[2]), paddingVertical: ms(space[1]) },
   suggestionText: { fontFamily: font.mono, fontSize: ms(12) },
+  compactChip: { borderWidth: ms(3), paddingVertical: ms(2) },
+  compactText: { fontSize: ms(10) },
+  compactCreate: { borderStyle: 'dashed', borderWidth: ms(3), paddingVertical: ms(2) },
   create: {
     alignSelf: 'flex-start',
     marginTop: ms(space[3]),

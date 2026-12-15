@@ -50,7 +50,7 @@ export function VaultSelect({ vaults, value, onChange, allowNone = false }: Vaul
 const styles = StyleSheet.create({
   value: { flexShrink: 1, fontFamily: font.bodyBold, fontSize: ms(text.bodyLg.fontSize), color: color.primary },
   optionRow: { flexDirection: 'row', alignItems: 'center', gap: ms(12) },
-  option: { fontFamily: font.body, fontSize: ms(text.bodyLg.fontSize), color: color.onSurface, textTransform: 'uppercase' },
+  option: { fontFamily: font.body, fontSize: ms(text.bodyLg.fontSize), color: color.onSurface },
   optionSelected: { fontFamily: font.bodyBold, color: color.primary },
   marker: { width: ms(16), height: ms(16), backgroundColor: color.primary, borderWidth: ms(2), borderColor: color.border },
 });

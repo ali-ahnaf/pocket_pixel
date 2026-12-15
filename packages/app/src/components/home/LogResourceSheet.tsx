@@ -10,14 +10,13 @@ import { color, font, shadow, space, text } from '../../theme';
 import { BottomSheetModal } from '../BottomSheetModal';
 import { Button } from '../Button';
 import { Input } from '../Input';
+import { PixelIcon } from '../PixelIcon';
 import { TransactionTypeToggle } from '../TransactionTypeToggle';
-import { AmountInput } from './AmountInput';
 import { SheetHeader } from '../SheetHeader';
-import { SheetFooterDecor } from './SheetChrome';
 import { TagPicker } from './TagPicker';
 import { VaultSelect } from './VaultSelect';
-import { IconText } from '../IconText';
 import { PixelDatePicker } from '../PixelDatePicker';
+import { getDatePresets } from '../../lib/date-presets';
 import { toIsoDate } from '../../lib/formatters';
 import { awardMessage } from '../../lib/gamification';
 import { showToast } from '../Toast';
@@ -63,6 +62,25 @@ export function LogResourceSheet({ vaults, tags, selectedMonth, selectedYear, pr
     const isCurrentMonth = selectedMonth === now.getMonth() && selectedYear === now.getFullYear();
     return isCurrentMonth ? toIsoDate(now) : `${selectedYear}-${String(selectedMonth + 1).padStart(2, '0')}-01`;
   });
+
+  const typeColor = isTransfer ? color.tertiary : isExpense ? color.error : color.primary;
+  const typeLabel = isTransfer ? 'TRANSFER' : isExpense ? 'EXPENSE' : 'INCOME';
+  const sign = isTransfer ? '' : isExpense ? '-' : '+';
+  const presets = getDatePresets();
+  const customDate = !!date && !presets.some((preset) => preset.date === date);
+  const dateLabel = date ? new Date(`${date}T00:00:00`).toLocaleDateString('en-GB', { weekday: 'short', day: '2-digit', month: 'short' }).replace(',', '').toUpperCase() : 'NO DATE';
+  const vaultName = (id: string | null): string => vaults.find((v) => v.id === id)?.name ?? 'NO VAULT';
+  const canRecord = !!amount && !isSubmitting && !(isTransfer && !canTransfer);
+  const hint = !amount
+    ? 'ENTER AN AMOUNT TO CONTINUE'
+    : isTransfer && !canTransfer
+      ? 'PICK TWO DIFFERENT VAULTS'
+      : `${typeLabel} · ${isTransfer ? `${vaultName(selectedVaultId)} TO ${vaultName(targetVaultId)}` : vaultName(selectedVaultId)} · ${dateLabel}`;
+
+  const swapVaults = (): void => {
+    setSelectedVaultId(targetVaultId);
+    setTargetVaultId(selectedVaultId);
+  };
 
   const sendPrompt = async (): Promise<void> => {
     if (!promptText.trim() || isPrompting) return;
@@ -138,8 +156,31 @@ export function LogResourceSheet({ vaults, tags, selectedMonth, selectedYear, pr
     <BottomSheetModal onClose={onClose}>
       {(close) => (
         <>
-          <SheetHeader title={prefill ? 'REVIEW PARSED EMAIL' : 'LOG NEW RESOURCE'} onClose={close} />
-          <ScrollView style={{ maxHeight: height * 0.75 }} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
+          <SheetHeader
+            title={prefill ? 'REVIEW PARSED EMAIL' : 'LOG NEW RESOURCE'}
+            onClose={close}
+            accessory={
+              preferencesLoaded && aiTransactionEntryEnabled && !prefill ? (
+                <View style={styles.mode} accessibilityRole="radiogroup">
+                  {[
+                    { label: 'MANUAL', value: true },
+                    { label: 'AI', value: false },
+                  ].map((option) => (
+                    <Pressable
+                      key={option.label}
+                      accessibilityRole="radio"
+                      accessibilityState={{ checked: manualEntry === option.value }}
+                      onPress={() => setManualEntryOverride(option.value)}
+                      style={[styles.modeOption, manualEntry === option.value && styles.modeActive]}
+                    >
+                      <Text style={[styles.modeText, manualEntry === option.value && styles.modeActiveText]}>{option.label}</Text>
+                    </Pressable>
+                  ))}
+                </View>
+              ) : undefined
+            }
+          />
+          <ScrollView style={{ maxHeight: height * 0.7 }} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
             {preferencesLoaded && !manualEntry && (
               <View style={styles.group}>
                 <TextInput
@@ -152,7 +193,6 @@ export function LogResourceSheet({ vaults, tags, selectedMonth, selectedYear, pr
                   onChangeText={setPromptText}
                   style={styles.prompt}
                 />
-                <Button label={isPrompting ? 'SENDING...' : 'SEND'} icon="Send" size="lg" disabled={!promptText.trim() || isPrompting} onPress={sendPrompt} />
                 {promptResult && (
                   <View style={styles.result}>
                     <Text style={styles.resultText}>{promptResult}</Text>
@@ -173,74 +213,118 @@ export function LogResourceSheet({ vaults, tags, selectedMonth, selectedYear, pr
               </View>
             )}
 
-            {preferencesLoaded && aiTransactionEntryEnabled && !prefill && (
-              <Pressable
-                accessibilityRole="switch"
-                accessibilityState={{ checked: manualEntry }}
-                onPress={() => setManualEntryOverride(!manualEntry)}
-                style={({ pressed }) => [styles.manualToggle, pressed && styles.pressed]}
-              >
-                <IconText icon={manualEntry ? 'Sparkles' : 'Settings'} style={styles.manualLabel}>
-                  MANUAL ENTRY
-                </IconText>
-                <View style={[styles.switchTrack, manualEntry ? styles.switchOn : styles.switchOff]}>
-                  <View style={styles.switchKnob} />
-                </View>
-              </Pressable>
-            )}
-
             {preferencesLoaded && manualEntry && (
               <>
-                <Input accessibilityLabel="Title" placeholder="e.g. Grocery run" value={title} onChangeText={setTitle} style={styles.titleInput} />
-                <View style={styles.row}>
-                  <AmountInput value={amount} onChangeText={setAmount} />
-                </View>
-                <View style={styles.group}>
-                  <View style={styles.typeRow}>
-                    <View style={styles.flex}>
-                      <TransactionTypeToggle
-                        isExpense={isExpense}
-                        onChange={(value) => {
-                          setIsExpense(value);
-                          setIsTransfer(false);
-                        }}
-                        isTransfer={isTransfer}
-                        onSelectTransfer={vaults.length > 1 ? () => setIsTransfer(true) : undefined}
-                      />
-                    </View>
-                    <PixelDatePicker value={date} onChange={setDate} />
+                <TransactionTypeToggle
+                  labeled
+                  isExpense={isExpense}
+                  onChange={(value) => {
+                    setIsExpense(value);
+                    setIsTransfer(false);
+                  }}
+                  isTransfer={isTransfer}
+                  onSelectTransfer={vaults.length > 1 ? () => setIsTransfer(true) : undefined}
+                />
+
+                <View style={styles.amountWrap}>
+                  <Input
+                    accessibilityLabel="Amount"
+                    autoFocus={!prefill}
+                    placeholder="0.00"
+                    keyboardType="decimal-pad"
+                    value={amount}
+                    onChangeText={setAmount}
+                    style={[styles.amountInput, { color: typeColor }, !!sign && !!amount && styles.amountInputSigned]}
+                  />
+                  {!!sign && !!amount && (
+                    <Text style={[styles.sign, { color: typeColor }]} pointerEvents="none">
+                      {sign}
+                    </Text>
+                  )}
+                  <View style={styles.coin} pointerEvents="none">
+                    <PixelIcon name="Coins" size={ms(28)} />
                   </View>
-                  {date ? <Text style={styles.dateText}>{new Date(`${date}T00:00:00`).toLocaleDateString('en-GB')}</Text> : null}
                 </View>
+
+                <Input label="What was it for? (optional)" placeholder="e.g. Grocery run" value={title} onChangeText={setTitle} />
+
+                <View style={styles.field}>
+                  <Text style={styles.caps}>DATE</Text>
+                  <View style={styles.chips}>
+                    {presets.map((preset) => (
+                      <Pressable
+                        key={preset.label}
+                        accessibilityRole="button"
+                        accessibilityState={{ selected: date === preset.date }}
+                        onPress={() => setDate(preset.date)}
+                        style={[styles.chip, date === preset.date && { backgroundColor: typeColor }]}
+                      >
+                        <Text style={[styles.chipText, date === preset.date && styles.chipTextActive]}>{preset.label}</Text>
+                      </Pressable>
+                    ))}
+                    <View style={styles.spacer} />
+                    <PixelDatePicker compact active={customDate} value={date} onChange={setDate} />
+                  </View>
+                </View>
+
                 {isTransfer ? (
                   <View style={styles.transferRow}>
                     <View style={styles.transferSide}>
                       <Text style={styles.caps}>FROM</Text>
                       <VaultSelect vaults={vaults} value={selectedVaultId} onChange={setSelectedVaultId} />
                     </View>
+                    <Pressable accessibilityRole="button" accessibilityLabel="Swap vaults" onPress={swapVaults} style={({ pressed }) => [styles.swap, pressed && styles.pressed]}>
+                      <PixelIcon name="ArrowLeftRight" size={ms(18)} />
+                    </Pressable>
                     <View style={styles.transferSide}>
                       <Text style={styles.caps}>TO</Text>
                       <VaultSelect vaults={vaults} value={targetVaultId} onChange={setTargetVaultId} />
                     </View>
                   </View>
                 ) : (
-                  vaults.length > 0 && <VaultSelect vaults={vaults} value={selectedVaultId} onChange={setSelectedVaultId} />
+                  vaults.length > 0 && (
+                    <View style={styles.field}>
+                      <Text style={styles.caps}>VAULT</Text>
+                      <VaultSelect vaults={vaults} value={selectedVaultId} onChange={setSelectedVaultId} />
+                    </View>
+                  )
                 )}
-                {isTransfer && selectedVaultId === targetVaultId && <Text style={styles.resultText}>Pick two different vaults.</Text>}
-                <TagPicker tags={tags} selected={selectedTags} onChange={setSelectedTags} uppercase />
-                <Button
-                  label={isSubmitting ? 'RECORDING...' : 'RECORD'}
-                  icon="Package"
-                  size="lg"
-                  disabled={!amount || isSubmitting || (isTransfer && !canTransfer)}
-                  onPress={() => submit(close)}
-                  style={styles.record}
-                />
+                {isTransfer && selectedVaultId === targetVaultId && <Text style={styles.error}>Pick two different vaults.</Text>}
+
+                <View style={styles.field}>
+                  <Text style={styles.caps}>TAGS</Text>
+                  <TagPicker compact tags={tags} selected={selectedTags} onChange={setSelectedTags} />
+                </View>
               </>
             )}
-
-            <SheetFooterDecor />
           </ScrollView>
+
+          {preferencesLoaded && (
+            <View style={styles.footer}>
+              <Text style={styles.hint} numberOfLines={1}>
+                {manualEntry ? hint : promptText.trim() ? '' : 'DESCRIBE YOUR TRANSACTION TO CONTINUE'}
+              </Text>
+              {manualEntry ? (
+                <Button
+                  label={isSubmitting ? 'RECORDING...' : `RECORD${amount ? ` ${sign}${amount}` : ''}`}
+                  icon="Package"
+                  size="lg"
+                  variant={!canRecord ? 'ghost' : isTransfer ? 'tertiary' : 'primary'}
+                  disabled={!canRecord}
+                  onPress={() => submit(close)}
+                />
+              ) : (
+                <Button
+                  label={isPrompting ? 'SENDING...' : 'SEND'}
+                  icon="Send"
+                  size="lg"
+                  variant={!promptText.trim() || isPrompting ? 'ghost' : 'primary'}
+                  disabled={!promptText.trim() || isPrompting}
+                  onPress={sendPrompt}
+                />
+              )}
+            </View>
+          )}
         </>
       )}
     </BottomSheetModal>
@@ -248,12 +332,14 @@ export function LogResourceSheet({ vaults, tags, selectedMonth, selectedYear, pr
 }
 
 const styles = StyleSheet.create({
-  content: { gap: ms(space[5]), paddingBottom: ms(space[3]) },
+  content: { gap: ms(space[4]), paddingBottom: ms(space[3]) },
   group: { gap: ms(space[3]) },
-  row: { flexDirection: 'row' },
-  typeRow: { flexDirection: 'row', alignItems: 'center', gap: ms(space[2]) },
-  flex: { flex: 1 },
-  dateText: { fontFamily: font.mono, fontSize: ms(12), color: color.outline, paddingLeft: ms(space[1]) },
+  field: { gap: ms(space[2]) },
+  chips: { flexDirection: 'row', alignItems: 'center', gap: ms(space[2]) },
+  spacer: { flex: 1 },
+  chip: { height: ms(40), paddingHorizontal: ms(space[3]), justifyContent: 'center', backgroundColor: color.surfaceHighest, borderWidth: ms(3), borderColor: color.border, boxShadow: shadow.card },
+  chipText: { fontFamily: font.mono, fontSize: ms(12), color: color.onSurfaceVariant },
+  chipTextActive: { color: color.border },
   prompt: {
     height: ms(128),
     padding: ms(space[4]),
@@ -269,25 +355,22 @@ const styles = StyleSheet.create({
   result: { padding: ms(space[4]), gap: ms(space[2]), backgroundColor: color.surfaceLowest, borderWidth: ms(4), borderColor: color.border, boxShadow: shadow.input },
   resultText: { fontFamily: font.body, fontSize: ms(text.bodyLg.fontSize), lineHeight: ms(text.bodyLg.lineHeight), color: color.onSurface },
   link: { fontFamily: font.mono, fontSize: ms(text.labelCaps.fontSize), color: color.primary, textDecorationLine: 'underline' },
-  manualToggle: {
-    height: ms(48),
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: ms(space[4]),
-    backgroundColor: color.surfaceLow,
-    borderWidth: ms(4),
-    borderColor: color.border,
-  },
+  error: { fontFamily: font.body, fontSize: ms(text.bodySm.fontSize), color: color.error },
   pressed: { transform: [{ translateY: 2 }] },
-  manualLabel: { fontFamily: font.mono, fontSize: ms(text.labelCaps.fontSize), color: color.onSurface },
-  switchTrack: { width: ms(48), height: ms(24), borderWidth: ms(4), borderColor: color.border, flexDirection: 'row', alignItems: 'center' },
-  switchOn: { backgroundColor: color.primary, justifyContent: 'flex-end' },
-  switchOff: { backgroundColor: color.surfaceHighest, justifyContent: 'flex-start' },
-  switchKnob: { width: ms(16), height: ms(16), backgroundColor: color.border },
-  titleInput: { height: ms(64) },
-  transferRow: { flexDirection: 'row', gap: ms(space[3]) },
+  mode: { flexDirection: 'row', borderWidth: ms(3), borderColor: color.border, backgroundColor: color.surfaceLowest },
+  modeOption: { paddingHorizontal: ms(space[2]), paddingVertical: ms(space[2]) },
+  modeActive: { backgroundColor: color.primary },
+  modeText: { fontFamily: font.mono, fontSize: ms(11), color: color.outline },
+  modeActiveText: { color: color.onPrimary },
+  amountWrap: { justifyContent: 'center' },
+  amountInput: { height: ms(72), paddingLeft: ms(space[4]), paddingRight: ms(64), fontFamily: font.mono, fontSize: ms(32) },
+  amountInputSigned: { paddingLeft: ms(40) },
+  sign: { position: 'absolute', left: ms(space[4]), fontFamily: font.mono, fontSize: ms(32) },
+  coin: { position: 'absolute', right: ms(space[4]) },
+  transferRow: { flexDirection: 'row', alignItems: 'flex-end', gap: ms(space[2]) },
   transferSide: { flex: 1, minWidth: 0, gap: ms(space[1]) },
+  swap: { width: ms(44), height: ms(56), alignItems: 'center', justifyContent: 'center', backgroundColor: color.surfaceHighest, borderWidth: ms(3), borderColor: color.border, boxShadow: shadow.card },
   caps: { fontFamily: font.mono, fontSize: ms(text.labelCaps.fontSize), color: color.outline },
-  record: { marginTop: ms(space[5]), minHeight: ms(80) },
+  footer: { gap: ms(space[2]) },
+  hint: { textAlign: 'center', fontFamily: font.mono, fontSize: ms(11), color: color.outline },
 });
