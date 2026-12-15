@@ -15,7 +15,7 @@ jobs:
 
     steps:
       - name: Thank the author of a merged pull request
-        uses: actions/github-script@v7
+        uses: actions/github-script@v9
         with:
           script: |
             const common = {
