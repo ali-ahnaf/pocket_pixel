@@ -39,14 +39,14 @@ export function GmailMessageSheet({ gmailMessageId, labelId, onParsedForReview, 
 
   useEffect(() => {
     let active = true;
-    pendingGmailExpenseService.getMessageEmail(userId, gmailMessageId).then(
+    pendingGmailExpenseService.getMessageEmail(userId, labelId, gmailMessageId).then(
       (fetched) => active && setEmail(fetched),
       (err) => active && setEmailError(errorMessage(err)),
     );
     return () => {
       active = false;
     };
-  }, [userId, gmailMessageId]);
+  }, [userId, labelId, gmailMessageId]);
 
   const handleParse = async (close: () => void): Promise<void> => {
     if (!email) return;

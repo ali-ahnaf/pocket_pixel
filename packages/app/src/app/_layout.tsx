@@ -33,7 +33,6 @@ function RootStack() {
         <Stack.Screen name="views/table" />
         <Stack.Screen name="adventures/index" />
         <Stack.Screen name="adventures/[id]" />
-        <Stack.Screen name="auth/google/callback" />
       </Stack.Protected>
     </Stack>
   );

@@ -110,7 +110,9 @@ export default function VaultAutomationScreen() {
               ) : null,
             )}
             <Pressable accessibilityRole="button" accessibilityLabel="Add listener" onPress={() => setSheet({})} style={({ pressed }) => [styles.add, pressed && styles.pressed]}>
-              <Text style={styles.addText}>{watchers.length === 0 ? (isSms ? 'No trigger yet. Tap to add an SMS sender' : 'No trigger yet. Tap to pick a Gmail label') : '+ Add listener'}</Text>
+              <Text style={styles.addText}>
+                {watchers.length === 0 ? (isSms ? 'No trigger yet. Tap to add an SMS sender' : 'No trigger yet. Tap to pick a Gmail label or folder') : '+ Add listener'}
+              </Text>
             </Pressable>
           </>
         )}

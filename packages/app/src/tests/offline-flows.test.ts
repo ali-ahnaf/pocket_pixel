@@ -17,8 +17,8 @@ jest.mock('../lib/auth/session-store', () => {
   let stored: string | null = null;
   return { sessionStore: { get: async () => stored, set: async (id: string) => void (stored = id), clear: async () => void (stored = null) } };
 });
-// GmailService's defaults load Google Sign-In and expo-secure-store; these flows never connect Gmail.
-jest.mock('../lib/gmail/google-auth', () => ({ googleAuth: {} }));
+// GmailService's defaults load the IMAP socket client and expo-secure-store; these flows never connect Gmail.
+jest.mock('../lib/imap/client', () => ({ openImapSession: jest.fn() }));
 jest.mock('../lib/gmail/connection-store', () => ({ gmailConnectionStore: {} }));
 jest.mock('../lib/sms/inbox', () => ({ smsInbox: {}, smsCursorStore: {} }));
 

@@ -1,10 +1,10 @@
 import { GmailLabelDto, OAuthCredentialsStatusDto } from '@expense-tracker/shared';
 import { AppError } from '../errors/app-error';
 import { VaultGmailWatcher } from '../entities/VaultGmailWatcher.entity';
-import { googleAuth, type GoogleAuth } from '../lib/gmail/google-auth';
-import { gmailConnectionStore, type GmailConnectionStore } from '../lib/gmail/connection-store';
+import { gmailConnectionStore, type GmailConnection, type GmailConnectionStore } from '../lib/gmail/connection-store';
 import { parseWithTemplates } from '../lib/gmail/email-template';
-import { extractMessageContent, readHeader, type GmailMessage } from '../lib/gmail/message';
+import { parseRawMessage, type GmailMessageContent } from '../lib/gmail/message';
+import { ImapAuthError, ImapCommandError, openImapSession, type ImapSession, type OpenImapSession } from '../lib/imap/client';
 import type { EmailTemplate } from '../entities/EmailTemplate.entity';
 import { EmailTemplatesRepository } from '../repositories/email-templates.repository';
 import { PendingGmailExpenseRepository } from '../repositories/pending-gmail-expense.repository';
@@ -22,16 +22,13 @@ export interface GmailSyncResult {
   readonly syncedAt: number | null;
 }
 
-/** A recent message on a watched label, for the manual "parse this email" list. */
+/** A recent message in a watched folder, for the manual "parse this email" list. */
 export interface GmailRecentMessage {
   readonly id: string;
   readonly subject: string | null;
   /** ISO time Gmail received the message, null when Gmail omits it. */
   readonly receivedAt: string | null;
 }
-
-/** Base for all `users.me` Gmail REST calls. */
-export const GMAIL_API_BASE = 'https://gmail.googleapis.com/gmail/v1/users/me';
 
 /**
  * Each sync re-reads this much before the previous sync's start, so mail Gmail
@@ -40,26 +37,41 @@ export const GMAIL_API_BASE = 'https://gmail.googleapis.com/gmail/v1/users/me';
  */
 const SYNC_OVERLAP_MS = 10 * 60 * 1000;
 
-const RECONNECT_MESSAGE = 'Gmail connection expired, please reconnect';
+const RECONNECT_MESSAGE = 'Gmail rejected the app password, please reconnect';
+
+const GMAIL_IMAP_HOST = 'imap.gmail.com';
+
+/** How far back the manual "recent emails" list looks. */
+const RECENT_WINDOW_MS = 30 * 24 * 60 * 60 * 1000;
+
+/** A message `sync` matched to a listener, waiting to be queued. */
+interface SyncCandidate {
+  readonly folder: string;
+  readonly gmailMessageId: string;
+  readonly subject: string;
+  readonly receivedAt: string;
+  readonly watcher: VaultGmailWatcher;
+}
 
 /**
- * Gmail on the phone. The server version is push-driven (Pub/Sub watch +
- * webhook); a phone cannot receive those, so `sync` polls each watched label
- * for mail newer than the last sync and runs when the app comes to the
- * foreground. A matching message is enqueued as a `PendingGmailExpense`
- * pointer; the body is re-fetched and parsed with AI only when the user
- * reviews it. Google Sign-In, the connection store and `fetch` are injected
- * so the service is unit-testable without the network.
+ * Gmail on the phone, read over IMAP with an app password. The server version is
+ * push-driven (Pub/Sub watch + webhook); a phone cannot receive those, so `sync`
+ * polls each watched folder (a Gmail label shows up as an IMAP folder) for mail
+ * newer than the last sync and runs when the app comes to the foreground. A matching
+ * message is enqueued as a `PendingGmailExpense` pointer keyed by Gmail's
+ * `X-GM-MSGID`, which is the same in every folder; the body is re-fetched and parsed
+ * with AI only when the user reviews it. Every public call opens its own IMAP
+ * session and logs out when done. The session opener and the connection store are
+ * injected so the service is unit-testable without the network.
  */
 export class GmailService {
   private readonly runningSyncs = new Map<string, Promise<GmailSyncResult>>();
 
   constructor(
-    private readonly auth: GoogleAuth = googleAuth,
     private readonly connections: GmailConnectionStore = gmailConnectionStore,
     private readonly watchers: VaultGmailWatchersRepository = vaultGmailWatchersRepository,
     private readonly pending: PendingGmailExpenseRepository = pendingGmailExpenseRepository,
-    private readonly request: typeof fetch = (input, init) => fetch(input, init),
+    private readonly openSession: OpenImapSession = openImapSession,
     private readonly templates: EmailTemplatesRepository = emailTemplatesRepository,
     private readonly tags: TagsRepository = tagsRepository,
     private readonly transactions: TransactionsService = transactionsService,
@@ -77,65 +89,66 @@ export class GmailService {
   }
 
   /**
-   * Runs the Google consent flow and links the account to this user. Returns
-   * null when the user cancels. Switching to a different account resets the
-   * sync baseline so the new mailbox is not read from the old account's cursor.
+   * Logs in with the address and app password and, only when Gmail accepts them, links the account to this
+   * user. Switching to a different address resets the sync baseline so the new mailbox is not read from the
+   * old account's cursor.
    */
-  async connect(userId: string): Promise<OAuthCredentialsStatusDto | null> {
-    const email = await this.auth.signIn();
-    if (!email) return null;
+  async connect(userId: string, email: string, appPassword: string): Promise<OAuthCredentialsStatusDto> {
+    const address = email.trim();
+    // Google shows app passwords in groups of four separated by spaces.
+    const password = appPassword.replace(/\s+/g, '');
+    try {
+      const session = await this.openSession({ host: GMAIL_IMAP_HOST, user: address, password });
+      await session.logout();
+    } catch (err) {
+      if (err instanceof ImapAuthError) throw new AppError('Gmail rejected that address or app password', 401);
+      throw err;
+    }
 
     const existing = await this.connections.get(userId);
-    await this.connections.set(userId, { email, syncedAt: existing?.email === email ? existing.syncedAt : null, reconnectRequired: false });
+    const sameAccount = existing?.email.toLowerCase() === address.toLowerCase();
+    await this.connections.set(userId, { email: address, appPassword: password, host: GMAIL_IMAP_HOST, syncedAt: sameAccount ? existing.syncedAt : null, reconnectRequired: false });
     logger.info('Connected Gmail', { userId });
     return this.getStatus(userId);
   }
 
-  /** Lists the user's Gmail labels so the settings screen can offer a picker. */
-  async listLabels(userId: string): Promise<GmailLabelDto[]> {
-    const response = await this.authorizedFetch(userId, `${GMAIL_API_BASE}/labels`);
-    if (!response.ok) throw new AppError(`Gmail labels request failed: HTTP ${response.status}`, 502);
-
-    const data = (await response.json()) as { labels?: { id?: string; name?: string }[] };
-    return (data.labels ?? [])
-      .filter((label): label is { id: string; name: string } => typeof label.id === 'string' && typeof label.name === 'string')
-      .map((label) => ({ id: label.id, name: label.name }));
+  /** Forgets the stored address and app password. Listeners and queued items stay. */
+  disconnect(userId: string): Promise<void> {
+    return this.connections.remove(userId);
   }
 
-  /** One Gmail message, or null when it no longer exists (deleted from the mailbox). */
-  async fetchMessage(userId: string, id: string, format: 'full' | 'metadata'): Promise<GmailMessage | null> {
-    const query = format === 'metadata' ? 'format=metadata&metadataHeaders=Subject' : 'format=full';
-    const response = await this.authorizedFetch(userId, `${GMAIL_API_BASE}/messages/${id}?${query}`);
-    if (response.status === 404) return null;
-    if (!response.ok) throw new AppError(`Gmail messages.get failed: HTTP ${response.status}`, 502);
-    return (await response.json()) as GmailMessage;
+  /** Lists the mailbox's selectable folders (Gmail labels) so the settings screen can offer a picker. The id is the folder path. */
+  listLabels(userId: string): Promise<GmailLabelDto[]> {
+    return this.withSession(userId, async (session) => (await session.listFolders()).filter((folder) => folder.selectable).map((folder) => ({ id: folder.path, name: folder.path })));
   }
 
-  /** The newest `limit` messages on `labelId`, newest first, regardless of the sync baseline. */
-  async listRecentMessages(userId: string, labelId: string, limit = 10): Promise<GmailRecentMessage[]> {
-    const params = new URLSearchParams({ labelIds: labelId, maxResults: String(limit) });
-    const response = await this.authorizedFetch(userId, `${GMAIL_API_BASE}/messages?${params.toString()}`);
-    if (!response.ok) throw new AppError(`Gmail messages.list failed: HTTP ${response.status}`, 502);
+  /** One message's decoded content, or null when it no longer exists in `folder` (deleted from the mailbox). */
+  fetchContent(userId: string, folder: string, gmailMessageId: string): Promise<GmailMessageContent | null> {
+    return this.withSession(userId, (session) => this.readContent(session, folder, gmailMessageId));
+  }
 
-    const data = (await response.json()) as { messages?: { id?: string }[] };
-    const ids = (data.messages ?? []).flatMap((message) => (message.id ? [message.id] : []));
-    const messages = await Promise.all(ids.map((id) => this.fetchMessage(userId, id, 'metadata')));
-    return messages
-      .filter((message): message is GmailMessage => message !== null)
-      .map((message) => ({
-        id: message.id,
-        subject: readHeader(message.payload, 'Subject') ?? null,
-        receivedAt: message.internalDate ? new Date(Number(message.internalDate)).toISOString() : null,
-      }));
+  /** The newest `limit` messages in `folder` from the last 30 days, newest first, regardless of the sync baseline. */
+  listRecentMessages(userId: string, folder: string, limit = 10): Promise<GmailRecentMessage[]> {
+    return this.withSession(userId, async (session) => {
+      await session.examine(folder);
+      // UIDs grow with arrival order, so the newest messages have the highest UIDs.
+      const uids = (await session.searchSince(new Date(Date.now() - RECENT_WINDOW_MS))).slice(-limit);
+      if (uids.length === 0) return [];
+
+      const messages = await session.fetchHeaders(uids);
+      return messages
+        .map((message) => ({ id: message.gmailMessageId, subject: parseRawMessage(message.raw).subject || null, receivedAt: message.internalDate }))
+        .sort((a, b) => Date.parse(b.receivedAt) - Date.parse(a.receivedAt));
+    });
   }
 
   /**
    * The listener whose settings parse a message the user picked from `listRecentMessages`. The user chose
-   * the message, so when no listener's subject filter matches, the label's first listener is used.
+   * the message, so when no listener's subject filter matches, the folder's first listener is used.
    */
-  async findWatcherForMessage(userId: string, labelId: string, subject: string): Promise<VaultGmailWatcher> {
+  async findWatcherForMessage(userId: string, folder: string, subject: string): Promise<VaultGmailWatcher> {
     const watchers = await this.watchers.findManyForUser(userId);
-    const watcher = matchWatcher(watchers, [labelId], subject) ?? watchers.find((w) => w.gmailLabelId === labelId);
+    const watcher = matchWatcher(watchers, [folder], subject) ?? watchers.find((w) => w.gmailLabelId === folder);
     if (!watcher) throw new AppError('No listener watches this label', 400);
     return watcher;
   }
@@ -167,44 +180,66 @@ export class GmailService {
       return { enqueued: 0, logged: 0, syncedAt: startedAt };
     }
 
-    const afterSeconds = Math.floor((connection.syncedAt - SYNC_OVERLAP_MS) / 1000);
-    const labelIds = [...new Set(watchers.map((watcher) => watcher.gmailLabelId))];
-    const messageIds = new Set<string>();
-    for (const labelId of labelIds) {
-      for (const id of await this.listMessageIdsSince(userId, labelId, afterSeconds)) messageIds.add(id);
-    }
-
-    const messages = await Promise.all([...messageIds].map((id) => this.fetchMessage(userId, id, 'metadata')));
+    const cutoff = connection.syncedAt - SYNC_OVERLAP_MS;
     const templatesByWatcher = new Map<string, EmailTemplate[]>();
     for (const template of await this.templates.findManyForUser(userId)) {
       templatesByWatcher.set(template.watcherId, [...(templatesByWatcher.get(template.watcherId) ?? []), template]);
     }
-    let enqueued = 0;
-    let logged = 0;
-    for (const message of messages) {
-      if (!message) continue;
-      const subject = readHeader(message.payload, 'Subject') ?? '';
-      const watcher = matchWatcher(watchers, message.labelIds ?? [], subject);
-      if (!watcher) continue;
 
-      const created = await this.pending.insertIfNotExists(userId, {
-        gmailMessageId: message.id,
-        vaultId: watcher.vaultId,
-        subject: subject || null,
-        guidanceHint: watcher.guidanceHint,
-        transactionDay: watcher.transactionDay,
-        watcherId: watcher.id,
-        receivedAt: message.internalDate ? new Date(Number(message.internalDate)).toISOString() : null,
-      });
-      if (!created) continue;
+    const { enqueued, logged, scanned } = await this.withSession(userId, async (session) => {
+      // The same message can sit in several folders (Gmail labels). It is queued once: a listener with a subject filter beats a
+      // catch-all one, as within a label, and otherwise the first folder read wins.
+      const candidates = new Map<string, SyncCandidate>();
+      let scanned = 0;
+      for (const folder of new Set(watchers.map((watcher) => watcher.gmailLabelId))) {
+        // A label deleted in Gmail fails EXAMINE with NO. Skip it so the other listeners keep syncing; a dropped
+        // connection is a different error and still fails the whole sync, so syncedAt never skips unread mail.
+        try {
+          await session.examine(folder);
+        } catch (err) {
+          if (!(err instanceof ImapCommandError)) throw err;
+          logger.warn('Gmail folder missing, listener skipped', { userId, folder });
+          continue;
+        }
+        // SINCE only has day granularity, so the exact cutoff is applied to INTERNALDATE below.
+        const uids = await session.searchSince(new Date(cutoff));
+        if (uids.length === 0) continue;
 
-      // The row is inserted first: it is the dedupe gate, so the overlap re-read cannot log the same email twice.
-      if (await this.logFromTemplates(userId, watcher, message.id, created.id, templatesByWatcher.get(watcher.id) ?? [])) logged += 1;
-      else enqueued += 1;
-    }
+        for (const message of await session.fetchHeaders(uids)) {
+          if (Date.parse(message.internalDate) <= cutoff) continue;
+          scanned += 1;
+
+          const subject = parseRawMessage(message.raw).subject;
+          const watcher = matchWatcher(watchers, [folder], subject);
+          const existing = candidates.get(message.gmailMessageId);
+          if (!watcher || (existing && (existing.watcher.subjectFilter || !watcher.subjectFilter))) continue;
+          candidates.set(message.gmailMessageId, { folder, gmailMessageId: message.gmailMessageId, subject, receivedAt: message.internalDate, watcher });
+        }
+      }
+
+      let enqueued = 0;
+      let logged = 0;
+      for (const { folder, gmailMessageId, subject, receivedAt, watcher } of candidates.values()) {
+        const created = await this.pending.insertIfNotExists(userId, {
+          gmailMessageId,
+          vaultId: watcher.vaultId,
+          subject: subject || null,
+          guidanceHint: watcher.guidanceHint,
+          transactionDay: watcher.transactionDay,
+          watcherId: watcher.id,
+          receivedAt,
+        });
+        if (!created) continue;
+
+        // The row is inserted first: it is the dedupe gate, so the overlap re-read cannot log the same email twice.
+        if (await this.logFromTemplates(userId, session, folder, watcher, gmailMessageId, created.id, templatesByWatcher.get(watcher.id) ?? [])) logged += 1;
+        else enqueued += 1;
+      }
+      return { enqueued, logged, scanned };
+    });
 
     await this.connections.set(userId, { ...connection, syncedAt: startedAt });
-    logger.info('Gmail sync finished', { userId, scanned: messageIds.size, enqueued, logged });
+    logger.info('Gmail sync finished', { userId, scanned, enqueued, logged });
     return { enqueued, logged, syncedAt: startedAt };
   }
 
@@ -213,15 +248,23 @@ export class GmailService {
    * item off the queue, so no AI call and no tap are needed. Returns false when there are no templates, none
    * match, or anything fails (the item then stays queued for review and the sync carries on).
    */
-  private async logFromTemplates(userId: string, watcher: VaultGmailWatcher, gmailMessageId: string, pendingId: string, templates: EmailTemplate[]): Promise<boolean> {
+  private async logFromTemplates(
+    userId: string,
+    session: ImapSession,
+    folder: string,
+    watcher: VaultGmailWatcher,
+    gmailMessageId: string,
+    pendingId: string,
+    templates: EmailTemplate[],
+  ): Promise<boolean> {
     if (templates.length === 0) return false;
 
     try {
-      const message = await this.fetchMessage(userId, gmailMessageId, 'full');
-      if (!message) return false;
+      const content = await this.readContent(session, folder, gmailMessageId);
+      if (!content) return false;
 
       const tags = await this.tags.findManyForUser(userId);
-      const matched = parseWithTemplates(templates, extractMessageContent(message), new Set(tags.map((tag) => tag.id)));
+      const matched = parseWithTemplates(templates, content, new Set(tags.map((tag) => tag.id)));
       if (!matched) return false;
 
       const { title, amount, type, date, tagIds } = matched.parsed;
@@ -235,63 +278,54 @@ export class GmailService {
     }
   }
 
-  /** Every message id on `labelId` received after `afterSeconds` (epoch seconds), following all pages. */
-  private async listMessageIdsSince(userId: string, labelId: string, afterSeconds: number): Promise<string[]> {
-    const ids: string[] = [];
-    let pageToken: string | undefined;
-    do {
-      const params = new URLSearchParams({ labelIds: labelId, q: `after:${afterSeconds}` });
-      if (pageToken) params.set('pageToken', pageToken);
+  /** Finds the message by its `X-GM-MSGID` in `folder` and decodes it; null when it is no longer there. */
+  private async readContent(session: ImapSession, folder: string, gmailMessageId: string): Promise<GmailMessageContent | null> {
+    await session.examine(folder);
+    const [uid] = await session.searchGmailMessageId(gmailMessageId);
+    if (uid === undefined) return null;
 
-      const response = await this.authorizedFetch(userId, `${GMAIL_API_BASE}/messages?${params.toString()}`);
-      if (!response.ok) throw new AppError(`Gmail messages.list failed: HTTP ${response.status}`, 502);
-
-      const data = (await response.json()) as { messages?: { id?: string }[]; nextPageToken?: string };
-      for (const message of data.messages ?? []) if (message.id) ids.push(message.id);
-      pageToken = data.nextPageToken;
-    } while (pageToken);
-    return ids;
+    const message = await session.fetchFull(uid);
+    return message ? parseRawMessage(message.raw) : null;
   }
 
   /**
-   * A Gmail API request with the user's access token. On a 401 the cached token
-   * is dropped and the call retried once. When Google will not issue a token at
-   * all, the connection is flagged for reconnect and a 401 `AppError` is thrown.
+   * Runs `work` on a fresh IMAP session and always logs out. Gmail rejecting the stored app password flags
+   * the connection for reconnect and throws a 401 `AppError`; a connection already flagged fails the same way
+   * without a login attempt.
    */
-  private async authorizedFetch(userId: string, url: string): Promise<Response> {
-    const send = (token: string): Promise<Response> => this.request(url, { headers: { Authorization: `Bearer ${token}` } });
+  private async withSession<T>(userId: string, work: (session: ImapSession) => Promise<T>): Promise<T> {
+    const connection = await this.connections.get(userId);
+    if (!connection) throw new AppError('Gmail is not connected', 400);
+    if (connection.reconnectRequired) throw new AppError(RECONNECT_MESSAGE, 401);
 
-    const token = await this.auth.getAccessToken();
-    if (!token) return this.requireReconnect(userId);
-
-    const response = await send(token);
-    if (response.status !== 401) return response;
-
-    await this.auth.clearAccessToken(token);
-    const freshToken = await this.auth.getAccessToken();
-    if (!freshToken) return this.requireReconnect(userId);
-    return send(freshToken);
+    let session: ImapSession | undefined;
+    try {
+      session = await this.openSession({ host: connection.host, user: connection.email, password: connection.appPassword });
+      return await work(session);
+    } catch (err) {
+      if (err instanceof ImapAuthError) await this.requireReconnect(userId, connection);
+      throw err;
+    } finally {
+      await session?.logout();
+    }
   }
 
-  private async requireReconnect(userId: string): Promise<never> {
-    const connection = await this.connections.get(userId);
-    if (connection && !connection.reconnectRequired) {
-      await this.connections.set(userId, { ...connection, reconnectRequired: true });
-      logger.warn('Gmail token unavailable, reconnect required', { userId });
-    }
+  private async requireReconnect(userId: string, connection: GmailConnection): Promise<never> {
+    await this.connections.set(userId, { ...connection, reconnectRequired: true });
+    logger.warn('Gmail app password rejected, reconnect required', { userId });
     throw new AppError(RECONNECT_MESSAGE, 401);
   }
 }
 
 /**
- * The vault watcher to fire for a message, matched by label + subject. Port of
+ * The vault watcher to fire for a message, matched by folder + subject. Port of
  * the server's `matchWatcher`: a watcher with a `subjectFilter` matches only when
  * the subject contains it (case-insensitive) and wins over a catch-all watcher
- * on the same label; ties go to the earliest-created watcher (rows come back in
+ * in the same folder; ties go to the earliest-created watcher (rows come back in
  * `createdAt` order).
  */
-const matchWatcher = (watchers: VaultGmailWatcher[], labelIds: string[], subject: string): VaultGmailWatcher | null => {
-  const candidates = watchers.filter((watcher) => labelIds.includes(watcher.gmailLabelId));
+const matchWatcher = (watchers: VaultGmailWatcher[], folders: string[], subject: string): VaultGmailWatcher | null => {
+  const candidates = watchers.filter((watcher) => folders.includes(watcher.gmailLabelId));
   const subjectLower = subject.toLowerCase();
   const specific = candidates.find((watcher) => watcher.subjectFilter && subjectLower.includes(watcher.subjectFilter.toLowerCase()));
   return specific ?? candidates.find((watcher) => !watcher.subjectFilter) ?? null;
