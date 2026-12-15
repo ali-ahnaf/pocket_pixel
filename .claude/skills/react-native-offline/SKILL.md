@@ -5,16 +5,12 @@ description: Conventions for building the offline-first Expo / React Native expe
 
 # React Native offline-first conventions
 
-`packages/app` does not exist yet. This skill describes the structure and conventions to
-follow when creating it. Where it says "put X in Y", create Y if it is missing; do not
-assume it is already there.
-
-Working assumptions (confirm with the user if any is wrong):
+Structure and conventions for `packages/app`:
 
 - Expo with Expo Router, screens in `src/app/`, shared UI in `src/components/`, design tokens in `src/theme.ts`.
 - `expo-sqlite` for local persistence, with no API server.
-- Reuse `@expense-tracker/shared` types and the existing route/service/repository layering, minus the HTTP layer.
-- The domain is the one in `packages/ui`: transactions, vaults, tags, debts, recurring transactions.
+- Reuse `@expense-tracker/shared` types and the service/repository layering.
+- The domain: transactions, vaults, tags, debts, recurring transactions.
 
 Expo APIs change between SDK versions. Check the docs for the installed SDK instead of relying on memory or on version numbers in these files.
 
@@ -22,7 +18,7 @@ Expo APIs change between SDK versions. Check the docs for the installed SDK inst
 
 Read the matching file in `references/` before starting that kind of work:
 
-- `references/offline-data.md`: any read or write of app data, the SQLite data layer, on-device migrations, backup and export, and the API-only features that still need a decision.
+- `references/offline-data.md`: any read or write of app data, the SQLite data layer, on-device migrations, backup and export.
 - `references/responsive-sizing.md`: any `fontSize`, padding, margin, radius, or other pixel value in a style.
 - `references/keyboard-avoidance.md`: any screen with a text input or form that the keyboard can cover, such as the add-transaction form.
 - `references/design-system.md`: a new screen or route, safe-area and `ScrollView` layout, screen measurement, or haptics.
@@ -36,11 +32,11 @@ Read the matching file in `references/` before starting that kind of work:
 - Screens do not query SQLite directly. They call the data layer described in `references/offline-data.md`.
 - Never load a whole table into state. List screens read a page or a filtered window (for example one month of transactions) and fetch more on scroll.
 
-Details, migrations, and open decisions are in `references/offline-data.md`.
+Details and migrations are in `references/offline-data.md`.
 
 ## 2. Reuse components
 
-Before writing UI, look in `src/components/` for something that already does the job. The web app in `packages/ui/src/components/` (`Button`, `Input`, `Card`, `Badge`, `ProgressBar`, `Dropdown`) shows which pieces recur; build native equivalents instead of inventing new ones.
+Before writing UI, look in `src/components/` for something that already does the job.
 
 Extract a component when:
 

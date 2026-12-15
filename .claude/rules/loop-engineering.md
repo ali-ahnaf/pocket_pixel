@@ -6,14 +6,14 @@ Based on the agentic-loop model (Goal → Action → Observation → Adjustment)
 
 ## 1. Goal — define it before touching code
 
-- **Restate the objective first.** Before the first edit, write a short summary of what "done" means, in verifiable terms. Vague goals ("make it better") are not actionable; a good goal has a termination condition ("stop when `npm run test:api` passes and the new endpoint returns the shared DTO shape").
+- **Restate the objective first.** Before the first edit, write a short summary of what "done" means, in verifiable terms. Vague goals ("make it better") are not actionable; a good goal has a termination condition ("stop when `npm run test:app` passes and the new service returns the shared DTO shape").
 - **Break the goal into testable subtasks.** Each subtask should be small enough that you can tell, objectively, whether it is finished. Use the task/todo tracker so progress is visible and nothing silently drops.
 - **Evaluate the goal at every iteration.** Before each new action, re-check: does this step still serve the stated goal? If you notice scope creep ("while I'm here I could also..."), stop — that is a new task, not this one.
 - **Know your stopping criteria.** A loop without a termination condition wastes tokens and invites drift. When the acceptance criteria are met, stop and report; do not keep polishing.
 
 ## 2. Plan — write it down, don't hold it in your head
 
-- **Plan before acting.** For any task touching 3+ files, produce an explicit step-by-step plan (pseudocode or a numbered list) before editing. List the files you expect to touch and the order (e.g. shared contracts → entity → migration → repository → service → route → UI client → tests, per the existing architecture rules).
+- **Plan before acting.** For any task touching 3+ files, produce an explicit step-by-step plan (pseudocode or a numbered list) before editing. List the files you expect to touch and the order (e.g. shared contracts → entity → migration → repository → service → screen → tests, per the existing architecture rules).
 - **Identify verification per step.** Every plan step should name how it will be checked: which test suite, which command, which manual observation.
 - **Surface unknowns early.** If a step depends on something unverified (a library API, an existing function's behaviour), read the code first — do not plan on assumptions.
 
@@ -32,7 +32,7 @@ Based on the agentic-loop model (Goal → Action → Observation → Adjustment)
 
 ## 5. Observation — verify with real feedback, not assumption
 
-- **Every action gets observed.** After an edit, run the relevant check: `npm run test:api` (or a scoped `npm run test:api -- <name>`), `npm run test:ui:e2e -- <spec>`, `npm run build:shared` after shared changes, a migration run after entity changes.
+- **Every action gets observed.** After an edit, run the relevant check: `npm run test:app` (or a scoped `npm run test:app -- <name>`), `npm run build:shared` after shared changes, `npm run typecheck` in `packages/app`.
 - **Read the actual output.** "It should work now" is not an observation. Quote or check the real result — test output, HTTP response, compiler error — before marking a step done.
 - **Failed observation → adjust, don't push through.** A failing test after your change means the loop goes back to Adjustment, not forward to the next subtask.
 

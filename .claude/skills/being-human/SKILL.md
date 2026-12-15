@@ -60,7 +60,7 @@ If a paragraph does not fit one of the first two parts, cut it.
 ## Where it ships
 
 - Docs live in `documentation/` (see `documentation/deployment.md`). Add to an existing file before creating a new one. The README stays an entry point.
-- Commits, PRs and issues follow `.agents/rules/github.md`. Commit subjects are imperative and short (`add rate limit middleware`); the body explains why when it isn't obvious. A PR body says what changed, why, what reviewers should look at, and how it was tested. Don't repeat the diff.
+- Commits, PRs and issues follow `.claude/rules/github.md`. Commit subjects are imperative and short (`add rate limit middleware`); the body explains why when it isn't obvious. A PR body says what changed, why, what reviewers should look at, and how it was tested. Don't repeat the diff.
 - Issue descriptions are the one place that rule asks for emojis, and they target first-time contributors, so define terms and point to file paths. Keep issue titles and everything else emoji-free.
 
 ## Comments
