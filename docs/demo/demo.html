@@ -78,9 +78,9 @@ const vault = (name, extra = '') => `<div class="vcardm"><span class="n">${name}
 const vaultWindow = (kind) =>
   `<div class="win-body divider" style="padding:0;border:0"></div>` +
   win('◆', kind === 'sms' ? 'Bank SMS Watch' : 'Bank Alert Watch',
-    `<span class="hint">Attach one or more ${kind === 'sms' ? 'SMS' : 'Gmail'} listeners to a vault. Add templates to a listener to log matching ${kind === 'sms' ? 'texts' : 'emails'} on this device, instantly.</span>` +
+    `<span class="hint">Attach one or more ${kind === 'sms' ? 'SMS listeners' : 'Gmail listeners (a Gmail label, or folder)'} to a vault. Add email templates to a listener to log matching ${kind === 'sms' ? 'texts' : 'emails'} on this device, instantly.${kind === 'sms' ? '' : ' AI can read the emails no template matches.'}</span>` +
     note(`Checks for new ${kind === 'sms' ? 'texts' : 'mail'} each time you open the app`) +
-    vault('Main Stash', `<span class="hint">No listener yet. Pick a ${kind === 'sms' ? 'sender' : 'Gmail label'} to start logging this vault's bank ${kind === 'sms' ? 'texts' : 'emails'}.</span>`));
+    vault('Main Stash', `<span class="hint">No listener yet. Pick a ${kind === 'sms' ? 'bank SMS sender' : 'Gmail label or folder'} to start logging this vault's bank ${kind === 'sms' ? 'texts' : 'emails'}.</span>`));
 
 // Animated steps are rendered one screenshot per 0.1 s: build.mjs opens demo.html#<scene>/<step>/<frame>, so T is the time in seconds.
 const T = (+location.hash.split('/')[2] || 0) / 10;
@@ -120,9 +120,12 @@ const screens = {
   'gmail-connect': (s) =>
     `<div class="page-pad">${back('Settings')}` +
     win('✉', 'Gmail Connection',
-      `<span class="hint">Grant read-only access to your Gmail so bank alert emails can be scanned for transactions. Google will ask you to approve the gmail.readonly scope.</span>` +
-      (s.connected ? note('Connected as adventurer@example.com', true) : '') +
-      btn(s.connected ? 'Reconnect Gmail' : 'Connect Gmail')) +
+      (s.connected
+        ? note('Connected as adventurer@example.com', true) + btn('Disconnect', 'danger', 'md')
+        : `<span class="hint">The app reads your bank alert emails over IMAP with a Gmail app password. Your Google account needs 2-Step Verification turned on. Create an app password at https://myaccount.google.com/apppasswords, then paste it below.</span>` +
+          field('Gmail address', s.filled ? 'adventurer@gmail.com' : '', 'you@gmail.com') +
+          field('App password', s.filled ? '••••••••••••••••' : '', '16-letter app password') +
+          btn('Connect Gmail'))) +
     (s.connected ? vaultWindow('gmail') : '') + `</div>`,
   'sms-access': (s) =>
     `<div class="page-pad">${back('Settings')}` +
@@ -133,11 +136,11 @@ const screens = {
     (s.granted ? vaultWindow('sms') : '') + `</div>`,
   'automation-empty': (s) =>
     `<div class="page-pad">${back(s.source === 'sms' ? 'SMS' : 'Gmail')}` +
-    `<div class="add"><span>${s.source === 'sms' ? 'No trigger yet. Tap to add an SMS sender' : 'No trigger yet. Tap to pick a Gmail label'}</span></div></div>`,
+    `<div class="add"><span>${s.source === 'sms' ? 'No trigger yet. Tap to add an SMS sender' : 'No trigger yet. Tap to pick a Gmail label or folder'}</span></div></div>`,
   'gmail-listener': (s) =>
     screens['automation-empty']({ source: 'gmail' }) +
     sheet('↯ New Listener',
-      `<div><span class="label">Gmail label</span><div class="dd ${s.filled ? '' : 'ph'}"><span>${s.filled ? 'bank-alerts' : 'Pick a label'}</span><span>▾</span></div></div>` +
+      `<div><span class="label">Gmail label or folder</span><div class="dd ${s.filled ? '' : 'ph'}"><span>${s.filled ? 'bank-alerts' : 'Select a label or folder…'}</span><span>▾</span></div></div>` +
       field('Subject filter (optional)', s.filled ? 'Debit Alert' : '', 'e.g. Debit Alert. Leave blank to match any subject') +
       btn('Save Listener')),
   'sms-listener': (s) =>

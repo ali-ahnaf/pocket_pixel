@@ -27,7 +27,7 @@ Pocket Pixel is a **gamified personal finance tracker** built for people who wan
 
 Bank alerts turn into transactions without typing. Pocket Pixel reads them from two places:
 
-- **Gmail auto parsing.** Connect a Google account (read-only), point a Gmail label at a vault, and matching emails become transactions each time you open the app or pull to refresh.
+- **Gmail auto parsing.** Connect Gmail with an app password, point a Gmail label or folder at a vault, and matching emails become transactions each time you open the app or pull to refresh.
 - **SMS auto parsing (Android only).** Add a listener for a sender such as your bank, with an optional text filter, and matching texts are logged the same way.
 
 Both use the same pipeline. A template you write from a real alert, with placeholders for the amount, date and merchant, is tried first. It runs on the device with no AI call, and a match is recorded as a transaction right away. Anything the templates don't match waits in a pending review queue on the Home tab, where AI parsing reads it using your own OpenRouter key. You confirm or dismiss each item.
@@ -49,7 +49,7 @@ Both use the same pipeline. A template you write from a real alert, with placeho
 
 ### Your data stays on your phone
 
-Pocket Pixel is an offline-first mobile app. All data lives in SQLite on the device and there is no server. Gmail import and AI parsing run on the device with your own Google sign-in and your own OpenRouter key.
+Pocket Pixel is an offline-first mobile app. All data lives in SQLite on the device and there is no server. Gmail import and AI parsing run on the device with your own Gmail app password and your own OpenRouter key.
 
 See [`packages/app/README.md`](packages/app/README.md) for the Gmail setup.
 
@@ -99,9 +99,9 @@ https://github.com/user-attachments/assets/8c2dc278-d02a-44e4-a643-c053ea5949bb
 
 **Import bank emails from Gmail**
 
-1. Open Settings, then Gmail Connection, and connect your Google account. Access is read-only.
+1. Open Settings, then Gmail Connection, and connect Gmail with your address and a Gmail app password. Your Google account needs 2-Step Verification turned on.
 2. Under Bank Alert Watch, tap Set Up Automation on the vault that should receive the transactions.
-3. Tap the dashed box, pick the Gmail label that holds your bank alerts, and optionally add a subject filter.
+3. Tap the dashed box, pick the Gmail label or folder that holds your bank alerts, and optionally add a subject filter.
 4. Save the listener. New emails are checked each time you open the app. Matches are recorded, and unclear ones wait in the pending review queue.
 
 </td>
@@ -277,7 +277,7 @@ npm run test:app
 
 Both sources feed the same listener model. A listener belongs to a vault and has a trigger, one or more templates, and the transaction it creates.
 
-Gmail triggers on a label and an optional subject filter. SMS triggers on the sender, which must match what your messages app shows (case does not matter, but `+8801711...` and `01711...` are different senders), and an optional text filter. A listener with a text filter wins over a catch-all listener for the same sender.
+Gmail triggers on a label or folder and an optional subject filter. SMS triggers on the sender, which must match what your messages app shows (case does not matter, but `+8801711...` and `01711...` are different senders), and an optional text filter. A listener with a text filter wins over a catch-all listener for the same sender.
 
 For each new message:
 
@@ -285,7 +285,7 @@ For each new message:
 2. On a match, the transaction is recorded and the message never reaches the queue.
 3. On no match, the message goes to the pending review queue. Open it and AI parses it on the device with your OpenRouter key. Confirm to record it, or dismiss it.
 
-Gmail access is read-only and the sync runs when the app opens or when you pull to refresh. SMS reading needs Android and the SMS permission. Gmail setup is in [`packages/app/README.md`](packages/app/README.md).
+The app only reads mail, over IMAP, and the sync runs when the app opens or when you pull to refresh. SMS reading needs Android and the SMS permission. Gmail setup is in [`packages/app/README.md`](packages/app/README.md).
 
 ### Vaults
 
