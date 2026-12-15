@@ -26,6 +26,7 @@ import { DropWatcherTagKeywords1792713600000 } from '../migrations/1792713600000
 import { AddEmailTemplates1792800000000 } from '../migrations/1792800000000-AddEmailTemplates';
 import { AddSmsListeners1792886400000 } from '../migrations/1792886400000-AddSmsListeners';
 import { AddEmailTemplateType1792972800000 } from '../migrations/1792972800000-AddEmailTemplateType';
+import { WipeGmailForImap1793059200000 } from '../migrations/1793059200000-WipeGmailForImap';
 
 // Stands in for src/db/data-source.ts under Jest (see moduleNameMapper). Each test file gets its own in-memory DB.
 export const AppDataSource = new DataSource({
@@ -47,6 +48,7 @@ export const AppDataSource = new DataSource({
     AddEmailTemplates1792800000000,
     AddSmsListeners1792886400000,
     AddEmailTemplateType1792972800000,
+    WipeGmailForImap1793059200000,
   ],
   migrationsRun: true,
   synchronize: false,

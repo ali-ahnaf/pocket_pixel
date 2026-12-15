@@ -42,7 +42,7 @@ export function VaultWatcherCard({ vault, watchers, labels, source = 'gmail' }: 
       <View style={styles.body}>
         {watchers.length === 0 ? (
           <Text style={settingsStyles.hint}>
-            {isSms ? "No listener yet. Enter a bank SMS sender to start logging this vault's bank texts." : "No listener yet. Pick a Gmail label to start logging this vault's bank emails."}
+            {isSms ? "No listener yet. Enter a bank SMS sender to start logging this vault's bank texts." : "No listener yet. Pick a Gmail label or folder to start logging this vault's bank emails."}
           </Text>
         ) : (
           watchers.map((watcher, index) => (

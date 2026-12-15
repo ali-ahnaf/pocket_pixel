@@ -23,7 +23,7 @@ export interface ListenerSheetProps {
   onClose: () => void;
 }
 
-const NO_LABEL: GmailLabelDto = { id: '', name: 'Select a label…' };
+const NO_LABEL: GmailLabelDto = { id: '', name: 'Select a label or folder…' };
 
 /**
  * Edits a listener's trigger: the Gmail label and an optional subject filter, or for SMS the sender and an optional text filter. The AI fallback's guidance and
@@ -41,7 +41,7 @@ export function ListenerSheet({ vaultId, watcher, labels, source = 'gmail', onCh
 
   const handleSave = async (close: () => void): Promise<void> => {
     if (isSms ? !smsSender.trim() : !gmailLabelId) {
-      setError(isSms ? 'Enter the SMS sender' : 'Pick a Gmail label');
+      setError(isSms ? 'Enter the SMS sender' : 'Pick a Gmail label or folder');
       return;
     }
     setBusy(true);
@@ -101,13 +101,13 @@ export function ListenerSheet({ vaultId, watcher, labels, source = 'gmail', onCh
             </View>
           ) : (
             <View style={styles.field}>
-              <Text style={styles.fieldLabel}>Gmail label</Text>
+              <Text style={styles.fieldLabel}>Gmail label or folder</Text>
               <Dropdown
                 options={labels}
                 value={labels.find((label) => label.id === gmailLabelId) ?? NO_LABEL}
                 onChange={(label) => setGmailLabelId(label.id)}
                 keyExtractor={(label) => label.id}
-                accessibilityLabel="Gmail label"
+                accessibilityLabel="Gmail label or folder"
                 renderValue={(label) => <Text style={[styles.optionText, !label.id && styles.placeholder]}>{label.name}</Text>}
                 renderOption={(label) => <Text style={styles.optionText}>{label.name}</Text>}
               />

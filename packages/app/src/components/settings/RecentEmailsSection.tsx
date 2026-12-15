@@ -24,7 +24,7 @@ export interface RecentEmailsSectionProps {
 
 const errorMessage = (err: unknown): string => (err instanceof Error ? err.message : 'Something went wrong');
 
-/** The last 10 emails on a watched label. Tapping one opens it, where it can be parsed into a transaction. */
+/** The last 10 emails in a watched label or folder. Tapping one opens it, where it can be parsed into a transaction. */
 export function RecentEmailsSection({ labels, vaults, tags, onError }: RecentEmailsSectionProps) {
   const userId = useLocalUserId();
   const [labelId, setLabelId] = useState(labels[0]?.id ?? '');
@@ -66,14 +66,14 @@ export function RecentEmailsSection({ labels, vaults, tags, onError }: RecentEma
         </Text>
       </View>
 
-      <Text style={settingsStyles.hint}>The last 10 emails on a watched label. Tap one to read it and parse it into a transaction.</Text>
+      <Text style={settingsStyles.hint}>The last 10 emails in a watched label or folder. Tap one to read it and parse it into a transaction.</Text>
 
       <Dropdown
         options={labels}
         value={label}
         onChange={(next) => setLabelId(next.id)}
         keyExtractor={(l) => l.id}
-        accessibilityLabel="Gmail label"
+        accessibilityLabel="Gmail label or folder"
         renderValue={(l) => <Text style={styles.optionText}>{l.name}</Text>}
         renderOption={(l) => <Text style={styles.optionText}>{l.name}</Text>}
       />
@@ -81,7 +81,7 @@ export function RecentEmailsSection({ labels, vaults, tags, onError }: RecentEma
       {loading ? (
         <Text style={settingsStyles.hint}>Loading emails…</Text>
       ) : messages.length === 0 ? (
-        <Text style={settingsStyles.hint}>No emails on this label.</Text>
+        <Text style={settingsStyles.hint}>No emails in this label or folder.</Text>
       ) : (
         <View style={styles.list}>
           {messages.map((message) => (

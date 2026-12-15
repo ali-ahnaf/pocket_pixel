@@ -6,18 +6,15 @@
   "build": {
     "development": {
       "developmentClient": true,
-      "distribution": "internal",
-      "env": { "EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID": "28636547701-irpjl6lss2lbodgkr0i661hhhhti7qh8.apps.googleusercontent.com" }
+      "distribution": "internal"
     },
     "preview": {
       "distribution": "internal",
       "autoIncrement": true,
-      "android": { "buildType": "apk" },
-      "env": { "EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID": "28636547701-irpjl6lss2lbodgkr0i661hhhhti7qh8.apps.googleusercontent.com" }
+      "android": { "buildType": "apk" }
     },
     "production": {
-      "autoIncrement": true,
-      "env": { "EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID": "28636547701-irpjl6lss2lbodgkr0i661hhhhti7qh8.apps.googleusercontent.com" }
+      "autoIncrement": true
     },
     "production-apk": {
       "extends": "production",
