@@ -240,7 +240,7 @@ export function TemplateFlow({ watcher, labelName, vaultName, templates, tags, o
         icon="Zap"
         iconBg={color.tertiary}
         tint="#1d2433"
-        title={watcher.source === 'sms' ? 'SMS sender' : 'Gmail label'}
+        title={watcher.source === 'sms' ? 'SMS sender' : 'Gmail label or folder'}
         detail={`${labelName}, vault ${vaultName}\n${watcher.subjectFilter ? `${watcher.source === 'sms' ? 'Text' : 'Subject'} contains "${watcher.subjectFilter}"` : watcher.source === 'sms' ? 'Any text' : 'Any subject'}. Tap to edit`}
         onPress={onEditListener}
       />

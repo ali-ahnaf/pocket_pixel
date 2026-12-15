@@ -7,7 +7,6 @@
     "@expo-google-fonts/anybody": "^0.4.2",
     "@expo-google-fonts/inter": "^0.4.2",
     "@expo-google-fonts/jetbrains-mono": "^0.4.1",
-    "@react-native-google-signin/google-signin": "^16.1.5",
     "bcryptjs": "^3.0.3",
     "expo": "~57.0.25",
     "expo-background-task": "~57.0.21",
@@ -31,6 +30,7 @@
     "react-native-screens": "~4.26.0",
     "react-native-size-matters": "^0.4.2",
     "react-native-svg": "15.15.4",
+    "react-native-tcp-socket": "^6.4.3",
     "typeorm": "0.3.29"
   },
   "devDependencies": {

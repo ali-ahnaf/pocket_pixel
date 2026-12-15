@@ -2,13 +2,13 @@ import { PendingExpenseEmailDto, PendingGmailExpenseDto } from '@expense-tracker
 import { AppError } from '../errors/app-error';
 import type { PendingGmailExpense } from '../entities/PendingGmailExpense.entity';
 import type { VaultGmailWatcher } from '../entities/VaultGmailWatcher.entity';
-import { extractMessageContent } from '../lib/gmail/message';
 import { PendingGmailExpenseRepository } from '../repositories/pending-gmail-expense.repository';
 import { parseWithTemplates } from '../lib/gmail/email-template';
 import { EmailTemplatesRepository } from '../repositories/email-templates.repository';
 import { PreferencesRepository } from '../repositories/preferences.repository';
 import { TagsRepository } from '../repositories/tags.repository';
-import { emailTemplatesRepository, pendingGmailExpenseRepository, preferencesRepository, tagsRepository } from '../repositories';
+import { VaultGmailWatchersRepository } from '../repositories/vault-gmail-watchers.repository';
+import { emailTemplatesRepository, pendingGmailExpenseRepository, preferencesRepository, tagsRepository, vaultGmailWatchersRepository } from '../repositories';
 import type { AiService, EmailExtractOutcome } from './ai.service';
 import type { GmailService } from './gmail.service';
 import type { TransactionsService } from './transactions.service';
@@ -29,6 +29,7 @@ export class PendingGmailExpenseService {
     private readonly transactions: TransactionsService = transactionsService,
     private readonly templates: EmailTemplatesRepository = emailTemplatesRepository,
     private readonly preferences: PreferencesRepository = preferencesRepository,
+    private readonly watchers: VaultGmailWatchersRepository = vaultGmailWatchersRepository,
   ) {}
 
   async list(userId: string): Promise<PendingGmailExpenseDto[]> {
@@ -53,7 +54,10 @@ export class PendingGmailExpenseService {
 
     // An SMS keeps its body in the row, so it needs no network.
     if (row.source === 'sms') return { from: row.smsSender ?? '', subject: '', bodyText: row.smsBody ?? '', emailDate: row.receivedAt ?? row.createdAt.toISOString() };
-    return this.fetchEmail(userId, row.gmailMessageId, 'This email is no longer in Gmail. Dismiss it.');
+    // The message lives in the folder its listener watches; a removed listener leaves nothing to look in.
+    const watcher = row.watcherId ? await this.watchers.findOneForUser(userId, row.watcherId) : null;
+    if (!watcher) throw new AppError('This email is no longer in Gmail. Dismiss it.', 404);
+    return this.fetchEmail(userId, watcher.gmailLabelId, row.gmailMessageId, 'This email is no longer in Gmail. Dismiss it.');
   }
 
   /** True when one of the item's listener templates fits `email`. Same check sync and parse use; persists nothing. */
@@ -64,16 +68,15 @@ export class PendingGmailExpenseService {
     return parseWithTemplates(templates, email, new Set(tags.map((tag) => tag.id))) !== null;
   }
 
-  /** Fetches any Gmail message for display, outside the queue. Persists nothing. */
-  getMessageEmail(userId: string, gmailMessageId: string): Promise<PendingExpenseEmailDto> {
-    return this.fetchEmail(userId, gmailMessageId, 'This email is no longer in Gmail.');
+  /** Fetches any Gmail message from `folder` for display, outside the queue. Persists nothing. */
+  getMessageEmail(userId: string, folder: string, gmailMessageId: string): Promise<PendingExpenseEmailDto> {
+    return this.fetchEmail(userId, folder, gmailMessageId, 'This email is no longer in Gmail.');
   }
 
-  private async fetchEmail(userId: string, gmailMessageId: string, missingMessage: string): Promise<PendingExpenseEmailDto> {
-    const message = await this.gmail.fetchMessage(userId, gmailMessageId, 'full');
-    if (!message) throw new AppError(missingMessage, 404);
+  private async fetchEmail(userId: string, folder: string, gmailMessageId: string, missingMessage: string): Promise<PendingExpenseEmailDto> {
+    const content = await this.gmail.fetchContent(userId, folder, gmailMessageId);
+    if (!content) throw new AppError(missingMessage, 404);
 
-    const content = extractMessageContent(message);
     return {
       from: content.from,
       subject: content.subject,

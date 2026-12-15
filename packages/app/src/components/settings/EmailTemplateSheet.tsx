@@ -66,7 +66,8 @@ export function EmailTemplateSheet({ watcher, template, tags, initialSample, onS
   const isSms = watcher.source === 'sms';
   // The listener's recent emails or texts while the picker is open, null while it is closed.
   const [recent, setRecent] = useState<RecentItem[] | null>(null);
-  const [picking, setPicking] = useState(false);
+  // A new template loads the recent list on mount, so it starts in the loading state.
+  const [picking, setPicking] = useState(!template && !initialSample);
 
   const parsedDay = billingDay.trim() ? Number(billingDay) : null;
 
@@ -77,17 +78,20 @@ export function EmailTemplateSheet({ watcher, template, tags, initialSample, onS
     setSelection({ start: cursor, end: cursor });
   };
 
+  const listRecent = async (): Promise<RecentItem[]> =>
+    isSms
+      ? (await smsService.listRecent(watcher.smsSender ?? '')).map((sms) => ({ id: sms.id, title: sms.body.replace(/\s+/g, ' ').trim(), text: sms.body }))
+      : (await gmailService.listRecentMessages(userId, watcher.gmailLabelId)).map((message) => ({ id: message.id, title: message.subject }));
+
+  const recentError = (err: unknown): string => (err instanceof Error ? err.message : 'Loading recent emails failed');
+
   const loadRecent = async (): Promise<void> => {
     setPicking(true);
     setError(null);
     try {
-      setRecent(
-        isSms
-          ? (await smsService.listRecent(watcher.smsSender ?? '')).map((sms) => ({ id: sms.id, title: sms.body.replace(/\s+/g, ' ').trim(), text: sms.body }))
-          : (await gmailService.listRecentMessages(userId, watcher.gmailLabelId)).map((message) => ({ id: message.id, title: message.subject })),
-      );
+      setRecent(await listRecent());
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Loading recent emails failed');
+      setError(recentError(err));
     } finally {
       setPicking(false);
     }
@@ -103,7 +107,17 @@ export function EmailTemplateSheet({ watcher, template, tags, initialSample, onS
 
   // A new template opens with the list already showing, so the first step is picking a real email, not pasting.
   useEffect(() => {
-    if (!template && !initialSample) void loadRecent();
+    if (template || initialSample) return;
+    let active = true;
+    listRecent()
+      .then(
+        (items) => active && setRecent(items),
+        (err) => active && setError(recentError(err)),
+      )
+      .finally(() => active && setPicking(false));
+    return () => {
+      active = false;
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps -- runs once on mount
   }, []);
 
@@ -112,7 +126,7 @@ export function EmailTemplateSheet({ watcher, template, tags, initialSample, onS
     setPicking(true);
     setError(null);
     try {
-      const bodyText = message.text ?? (await pendingGmailExpenseService.getMessageEmail(userId, message.id)).bodyText;
+      const bodyText = message.text ?? (await pendingGmailExpenseService.getMessageEmail(userId, watcher.gmailLabelId, message.id)).bodyText;
       setSample(bodyText);
       if (!body.trim()) setBody(bodyText);
       setRecent(null);

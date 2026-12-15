@@ -19,7 +19,7 @@ jest.mock('../lib/auth/session-store', () => {
   let stored: string | null = null;
   return { sessionStore: { get: async () => stored, set: async (id: string) => void (stored = id), clear: async () => void (stored = null) } };
 });
-jest.mock('../lib/gmail/google-auth', () => ({ googleAuth: {} }));
+jest.mock('../lib/imap/client', () => ({ openImapSession: jest.fn() }));
 jest.mock('../lib/gmail/connection-store', () => ({ gmailConnectionStore: {} }));
 jest.mock('../lib/sms/inbox', () => ({ smsInbox: {}, smsCursorStore: {} }));
 

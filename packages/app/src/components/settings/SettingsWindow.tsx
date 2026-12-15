@@ -11,7 +11,7 @@ export interface SettingsWindowProps {
   children: ReactNode;
 }
 
-// The elevated panel with a titled header bar used by the AI and Google OAuth settings pages.
+// The elevated panel with a titled header bar used by the AI and Gmail settings pages.
 export function SettingsWindow({ icon, title, children }: SettingsWindowProps) {
   return (
     <View style={styles.window}>

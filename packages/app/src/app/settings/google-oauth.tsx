@@ -1,31 +1,36 @@
 import type { GmailLabelDto, OAuthCredentialsStatusDto, TagDto, VaultDto, VaultGmailWatcherDto } from '@expense-tracker/shared';
 import { useFocusEffect } from 'expo-router';
 import { useCallback, useMemo, useState } from 'react';
-import { ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Alert, Linking, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ms } from 'react-native-size-matters';
 import { BackButton } from '../../components/BackButton';
 import { Button } from '../../components/Button';
+import { Input } from '../../components/Input';
 import { SettingsWindow, settingsStyles } from '../../components/settings/SettingsWindow';
 import { RecentEmailsSection } from '../../components/settings/RecentEmailsSection';
 import { StatusNote } from '../../components/settings/StatusNote';
 import { VaultWatcherCard } from '../../components/settings/VaultWatcherCard';
 import { useLocalUserId } from '../../hooks/DatabaseProvider';
 import { gmailService, logger, tagsService, vaultsService, vaultWatchersService } from '../../services';
-import { color, gutter, space } from '../../theme';
+import { color, font, gutter, space } from '../../theme';
 import { PixelIcon } from '../../components/PixelIcon';
 
 const errorMessage = (err: unknown): string => (err instanceof Error ? err.message : 'Something went wrong');
 
-// Port of packages/ui/src/app/settings/google-oauth/page.tsx. The web's bring-your-own client id/secret form is gone:
-// the app signs in with the native Google SDK, which cannot use a per-user web client.
-export default function GoogleOAuthSettingsScreen() {
+const APP_PASSWORDS_URL = 'https://myaccount.google.com/apppasswords';
+
+// Gmail connection screen (route name kept as google-oauth for existing links). The app reads mail over IMAP with a Gmail app password.
+export default function GmailSettingsScreen() {
   const insets = useSafeAreaInsets();
   const userId = useLocalUserId();
 
   const [status, setStatus] = useState<OAuthCredentialsStatusDto | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [connecting, setConnecting] = useState(false);
+  // null until the user types, so the field shows the saved address (prefilled on reconnect) without an effect.
+  const [typedEmail, setTypedEmail] = useState<string | null>(null);
+  const [appPassword, setAppPassword] = useState('');
 
   const [labels, setLabels] = useState<GmailLabelDto[]>([]);
   const [tags, setTags] = useState<TagDto[]>([]);
@@ -37,7 +42,7 @@ export default function GoogleOAuthSettingsScreen() {
   const load = useCallback(async (): Promise<void> => {
     const nextStatus = await gmailService.getStatus(userId);
     setStatus(nextStatus);
-    if (!nextStatus.connected) return;
+    if (!nextStatus.connected || nextStatus.reconnectRequired) return;
 
     setWatchLoading(true);
     try {
@@ -60,26 +65,50 @@ export default function GoogleOAuthSettingsScreen() {
     load().catch((err) => {
       logger.error('Load Gmail settings failed', { err });
       setError(errorMessage(err));
-      // A token failure inside listLabels flips the stored status to reconnect; show that.
+      // A rejected app password inside listLabels flips the stored status to reconnect; show that.
       gmailService.getStatus(userId).then(setStatus, () => undefined);
     });
   }, [load, userId]);
 
   useFocusEffect(reload);
 
+  const email = typedEmail ?? status?.googleEmail ?? '';
+
   const handleConnect = async (): Promise<void> => {
     setError(null);
     setConnecting(true);
     try {
-      if (await gmailService.connect(userId)) reload();
+      await gmailService.connect(userId, email.trim(), appPassword);
+      setTypedEmail(null);
+      reload();
     } catch (err) {
       setError(errorMessage(err));
     } finally {
+      // The password is never kept after an attempt, success or not.
+      setAppPassword('');
       setConnecting(false);
     }
   };
 
-  const connected = status?.connected ?? false;
+  const disconnect = async (): Promise<void> => {
+    setError(null);
+    try {
+      await gmailService.disconnect(userId);
+      reload();
+    } catch (err) {
+      setError(errorMessage(err));
+    }
+  };
+
+  const handleDisconnect = (): void => {
+    Alert.alert('Disconnect Gmail?', 'Bank alert emails will stop being imported until you connect again.', [
+      { text: 'Cancel', style: 'cancel' },
+      { text: 'Disconnect', style: 'destructive', onPress: disconnect },
+    ]);
+  };
+
+  const reconnectRequired = status?.reconnectRequired ?? false;
+  const connected = (status?.connected ?? false) && !reconnectRequired;
   const watchedLabels = useMemo(() => labels.filter((label) => watchers.some((w) => w.gmailLabelId === label.id)), [labels, watchers]);
 
   return (
@@ -95,13 +124,46 @@ export default function GoogleOAuthSettingsScreen() {
 
       <SettingsWindow icon="Mail" title="Gmail Connection">
         <View style={settingsStyles.section}>
-          <Text style={settingsStyles.hint}>Grant read-only access to your Gmail so bank alert emails can be scanned for transactions. Google will ask you to approve the gmail.readonly scope.</Text>
+          {connected ? (
+            <>
+              <StatusNote tone="success" icon="Check" label={status?.googleEmail ? `Connected as ${status.googleEmail}` : 'Gmail connected'} />
+              {error && <StatusNote tone="error" label={error} />}
+              <Button label="Disconnect" variant="danger" size="md" onPress={handleDisconnect} />
+            </>
+          ) : (
+            <>
+              <Text style={settingsStyles.hint}>
+                The app reads your bank alert emails over IMAP with a Gmail app password. Your Google account needs 2-Step Verification turned on. Create an app password at{' '}
+                <Text accessibilityRole="link" style={styles.link} onPress={() => Linking.openURL(APP_PASSWORDS_URL)}>
+                  {APP_PASSWORDS_URL}
+                </Text>
+                , then paste it below.
+              </Text>
 
-          {connected && <StatusNote tone="success" icon="Check" label={status?.googleEmail ? `Connected as ${status.googleEmail}` : 'Gmail connected'} />}
-          {status?.reconnectRequired && <StatusNote tone="error" icon="TriangleAlert" label="Google expired the connection. Reconnect to resume importing." />}
-          {error && <StatusNote tone="error" label={error} />}
+              {reconnectRequired && <StatusNote tone="error" icon="TriangleAlert" label="Your Gmail app password stopped working. Enter a new one to resume importing." />}
+              {error && <StatusNote tone="error" label={error} />}
 
-          <Button label={connecting ? 'Connecting…' : status?.googleEmail ? 'Reconnect Gmail' : 'Connect Gmail'} variant="primary" size="lg" disabled={connecting} onPress={handleConnect} />
+              <Input
+                label="Gmail address"
+                value={email}
+                onChangeText={setTypedEmail}
+                placeholder="you@gmail.com"
+                keyboardType="email-address"
+                textContentType="emailAddress"
+                autoCapitalize="none"
+                autoCorrect={false}
+              />
+              <Input label="App password" value={appPassword} onChangeText={setAppPassword} placeholder="16-letter app password" secureTextEntry autoCapitalize="none" autoCorrect={false} />
+
+              <Button
+                label={connecting ? 'Connecting…' : reconnectRequired ? 'Reconnect Gmail' : 'Connect Gmail'}
+                variant="primary"
+                size="lg"
+                disabled={connecting || !email.trim() || !appPassword}
+                onPress={handleConnect}
+              />
+            </>
+          )}
         </View>
 
         {connected && (
@@ -114,7 +176,8 @@ export default function GoogleOAuthSettingsScreen() {
             </View>
 
             <Text style={settingsStyles.hint}>
-              Attach one or more Gmail listeners to a vault. Add email templates to a listener to log matching emails on this device, instantly. AI can read the emails no template matches.
+              Attach one or more Gmail listeners (a Gmail label, or folder) to a vault. Add email templates to a listener to log matching emails on this device, instantly. AI can read the emails no
+              template matches.
             </Text>
 
             <StatusNote label="Checks for new mail each time you open the app" />
@@ -143,4 +206,5 @@ const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: color.bg },
   content: { paddingHorizontal: ms(gutter), gap: ms(space[4]) },
   cards: { gap: ms(space[4]) },
+  link: { fontFamily: font.body, color: color.primary, textDecorationLine: 'underline' },
 });

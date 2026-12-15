@@ -1,11 +1,15 @@
 import * as SecureStore from 'expo-secure-store';
 
-/** A user's Gmail link: the connected account and how far `GmailService.sync` has read. */
+/** A user's Gmail link: the connected account, its app password and how far `GmailService.sync` has read. */
 export interface GmailConnection {
   email: string;
+  /** Google app password for IMAP, spaces stripped. Only ever sent to `host` over TLS. */
+  appPassword: string;
+  /** IMAP host. Always `imap.gmail.com` for now; stored so other providers can come later. */
+  host: string;
   /** Epoch ms of the last finished sync; null until the first sync sets the baseline. */
   syncedAt: number | null;
-  /** True once Google stopped issuing tokens; the home banner asks the user to reconnect. */
+  /** True once Gmail rejected the app password (revoked or changed); the home banner asks the user to reconnect. */
   reconnectRequired: boolean;
 }
 
@@ -13,6 +17,7 @@ export interface GmailConnection {
 export interface GmailConnectionStore {
   get(userId: string): Promise<GmailConnection | null>;
   set(userId: string, connection: GmailConnection): Promise<void>;
+  remove(userId: string): Promise<void>;
 }
 
 const itemKey = (userId: string): string => `gmail_connection_${userId}`;
@@ -24,7 +29,11 @@ const itemKey = (userId: string): string => `gmail_connection_${userId}`;
 export const gmailConnectionStore: GmailConnectionStore = {
   async get(userId) {
     const raw = await SecureStore.getItemAsync(itemKey(userId));
-    return raw ? (JSON.parse(raw) as GmailConnection) : null;
+    if (!raw) return null;
+    // Connections saved by the old Google sign-in have no app password; they count as not connected.
+    const connection = JSON.parse(raw) as Partial<GmailConnection>;
+    return connection.appPassword ? (connection as GmailConnection) : null;
   },
   set: (userId, connection) => SecureStore.setItemAsync(itemKey(userId), JSON.stringify(connection)),
+  remove: (userId) => SecureStore.deleteItemAsync(itemKey(userId)),
 };
