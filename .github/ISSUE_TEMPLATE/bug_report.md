@@ -1,27 +1,19 @@
 ---
-name: 🐉 Bug Report
-about: Report a cursed bug haunting the realm
+name: Bug Report
+about: Something is not working
 title: '[Bug] '
 labels: ''
 assignees: ''
 ---
 
-## 🐉 The Curse
-What dark magic ails the realm? Describe the bug.
+## What happened?
+Describe the problem in a sentence or two.
 
-## 🗺️ Path to the Lair
-Steps to summon the bug:
-1. Travel to '...'
-2. Cast '...'
-3. Witness the curse
+## How can we see it?
+1. Go to '...'
+2. Tap '...'
+3. See the problem
 
-## ✨ The Prophecy
-What should have happened instead.
+## What did you expect?
 
-## 📜 Scrolls & Sigils
-Screenshots, logs, or error runes (if any).
-
-## 🧭 Realm Conditions
-- Device:
-- Browser / OS:
-- Version:
+## Device and app version (optional)
