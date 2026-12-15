@@ -41,6 +41,9 @@ const RECONNECT_MESSAGE = 'Gmail rejected the app password, please reconnect';
 
 const GMAIL_IMAP_HOST = 'imap.gmail.com';
 
+/** The shared IMAP session is logged out after this long without a call. */
+const IDLE_CLOSE_MS = 60 * 1000;
+
 /** How far back the manual "recent emails" list looks. */
 const RECENT_WINDOW_MS = 30 * 24 * 60 * 60 * 1000;
 
@@ -60,12 +63,19 @@ interface SyncCandidate {
  * newer than the last sync and runs when the app comes to the foreground. A matching
  * message is enqueued as a `PendingGmailExpense` pointer keyed by Gmail's
  * `X-GM-MSGID`, which is the same in every folder; the body is re-fetched and parsed
- * with AI only when the user reviews it. Every public call opens its own IMAP
- * session and logs out when done. The session opener and the connection store are
- * injected so the service is unit-testable without the network.
+ * with AI only when the user reviews it. Public calls share one IMAP session, run
+ * one at a time (the client allows a single command in flight), and the session is
+ * logged out after a minute idle or when the account is connected or disconnected.
+ * The session opener and the connection store are injected so the service is
+ * unit-testable without the network.
  */
 export class GmailService {
   private readonly runningSyncs = new Map<string, Promise<GmailSyncResult>>();
+  // ponytail: one session for the device, not per user; the app has a single signed-in user and connect/disconnect drop it.
+  private shared: ImapSession | null = null;
+  private idleTimer: ReturnType<typeof setTimeout> | undefined;
+  /** Tail of the queue of calls waiting for the shared session. */
+  private lock: Promise<unknown> = Promise.resolve();
 
   constructor(
     private readonly connections: GmailConnectionStore = gmailConnectionStore,
@@ -97,6 +107,8 @@ export class GmailService {
     const address = email.trim();
     // Google shows app passwords in groups of four separated by spaces.
     const password = appPassword.replace(/\s+/g, '');
+    // New credentials must never ride on the old login.
+    await this.dropSessionWhenIdle();
     try {
       const session = await this.openSession({ host: GMAIL_IMAP_HOST, user: address, password });
       await session.logout();
@@ -113,8 +125,9 @@ export class GmailService {
   }
 
   /** Forgets the stored address and app password. Listeners and queued items stay. */
-  disconnect(userId: string): Promise<void> {
-    return this.connections.remove(userId);
+  async disconnect(userId: string): Promise<void> {
+    await this.dropSessionWhenIdle();
+    await this.connections.remove(userId);
   }
 
   /** Lists the mailbox's selectable folders (Gmail labels) so the settings screen can offer a picker. The id is the folder path. */
@@ -289,25 +302,57 @@ export class GmailService {
   }
 
   /**
-   * Runs `work` on a fresh IMAP session and always logs out. Gmail rejecting the stored app password flags
-   * the connection for reconnect and throws a 401 `AppError`; a connection already flagged fails the same way
-   * without a login attempt.
+   * Runs `work` on the shared IMAP session, opening it when there is none, after every call queued before it.
+   * Gmail rejecting the stored app password flags the connection for reconnect and throws a 401 `AppError`;
+   * a connection already flagged fails the same way without a login attempt.
    */
-  private async withSession<T>(userId: string, work: (session: ImapSession) => Promise<T>): Promise<T> {
+  private withSession<T>(userId: string, work: (session: ImapSession) => Promise<T>): Promise<T> {
+    return this.exclusive(() => this.runOnSession(userId, work, true));
+  }
+
+  /** Runs `task` after every task queued before it, so nothing touches the shared session while a command is in flight. */
+  private exclusive<T>(task: () => Promise<T>): Promise<T> {
+    const run = this.lock.then(task);
+    this.lock = run.catch(() => undefined);
+    return run;
+  }
+
+  /** Drops the shared session once the running call is done. Callers outside the lock use this, never `dropSession`. */
+  private dropSessionWhenIdle(): Promise<void> {
+    return this.exclusive(() => this.dropSession());
+  }
+
+  private async runOnSession<T>(userId: string, work: (session: ImapSession) => Promise<T>, canRetry: boolean): Promise<T> {
     const connection = await this.connections.get(userId);
     if (!connection) throw new AppError('Gmail is not connected', 400);
     if (connection.reconnectRequired) throw new AppError(RECONNECT_MESSAGE, 401);
 
-    let session: ImapSession | undefined;
+    clearTimeout(this.idleTimer);
+    const reused = this.shared !== null;
     try {
-      session = await this.openSession({ host: connection.host, user: connection.email, password: connection.appPassword });
-      return await work(session);
+      this.shared ??= await this.openSession({ host: connection.host, user: connection.email, password: connection.appPassword });
+      return await work(this.shared);
     } catch (err) {
+      // A NO/BAD answer or our own error leaves the socket usable.
+      if (err instanceof ImapCommandError || err instanceof AppError) throw err;
+      await this.dropSession();
       if (err instanceof ImapAuthError) await this.requireReconnect(userId, connection);
+      // A reused socket may have gone stale (Gmail idle timeout, iOS backgrounding), so try once more on a fresh login.
+      if (reused && canRetry) return this.runOnSession(userId, work, false);
       throw err;
     } finally {
-      await session?.logout();
+      clearTimeout(this.idleTimer);
+      this.idleTimer = setTimeout(() => void this.dropSessionWhenIdle(), IDLE_CLOSE_MS);
     }
+  }
+
+  /** Forgets the shared session and logs it out. */
+  private async dropSession(): Promise<void> {
+    clearTimeout(this.idleTimer);
+    this.idleTimer = undefined;
+    const session = this.shared;
+    this.shared = null;
+    await session?.logout();
   }
 
   private async requireReconnect(userId: string, connection: GmailConnection): Promise<never> {
