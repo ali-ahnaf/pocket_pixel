@@ -1,6 +1,8 @@
 import { AppDataSource } from '../db/data-source';
 import { initDatabase } from '../db/init';
 import { Expense } from '../entities/Expense.entity';
+import { Tag } from '../entities/Tag.entity';
+import { TransactionTag } from '../entities/TransactionTag.entity';
 import { PendingGmailExpense } from '../entities/PendingGmailExpense.entity';
 import { User } from '../entities/User.entity';
 import { Vault } from '../entities/Vault.entity';
@@ -43,6 +45,7 @@ describe('SMS on device', () => {
   let templates: EmailTemplatesService;
   let pending: PendingGmailExpenseService;
   let watcherRepo: VaultGmailWatchersRepository;
+  let transactions: TransactionsService;
 
   const text = (id: string, address: string, body: string, date = NOW): InboxSms => ({ id, address, body, date });
 
@@ -83,7 +86,7 @@ describe('SMS on device', () => {
     const pendingRepo = new PendingGmailExpenseRepository();
     const tagsRepo = new TagsRepository();
     const templatesRepo = new EmailTemplatesRepository();
-    const transactions = new TransactionsService(new TransactionsRepository(), new VaultsRepository());
+    transactions = new TransactionsService(new TransactionsRepository(), new VaultsRepository());
 
     sms = new SmsService(inbox, cursors, watcherRepo, pendingRepo, templatesRepo, tagsRepo, transactions);
     watchers = new VaultWatchersService(watcherRepo, new VaultsRepository());
@@ -144,6 +147,19 @@ describe('SMS on device', () => {
     expect(expenses).toHaveLength(1);
     expect(expenses[0]).toMatchObject({ title: 'Shwapno', amount: 1250.5, vaultId: cardVault.id });
     expect(await pending.list(userId)).toEqual([]);
+  });
+
+  it('tags an untagged template match like the latest tagged transaction with the same title', async () => {
+    const grocery = await AppDataSource.getRepository(Tag).save({ userId, name: 'Grocery', icon: 'Tag' });
+    await transactions.create(userId, { title: 'SHWAPNO', amount: 1, type: 'expense', date: '2026-11-01', tagIds: [grocery.id] });
+    const listener = await addListener(cardVault.id, 'MYBANK');
+    await templates.save(userId, listener.id ?? '', { name: 'Card spend', body: 'Tk {amount} spent at {merchant} on {date}.', dateFormat: 'DMY' });
+    inboxMessages = [text('1', 'MYBANK', 'Tk 99 spent at Shwapno on 12/12/2026.')];
+
+    expect(await sms.sync(userId)).toEqual({ enqueued: 0, logged: 1 });
+
+    const logged = await AppDataSource.getRepository(Expense).findOneByOrFail({ title: 'Shwapno' });
+    expect((await AppDataSource.getRepository(TransactionTag).findBy({ transactionId: logged.id })).map((link) => link.tagId)).toEqual([grocery.id]);
   });
 
   it('keeps SMS listeners out of the Gmail listener list, and requires a sender', async () => {

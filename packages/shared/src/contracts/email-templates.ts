@@ -20,8 +20,11 @@ export interface EmailTemplateDto {
   dateFormat: EmailTemplateDateFormat;
   /** Whether a match logs an expense or an income (e.g. a refund or salary alert). */
   type: EmailTemplateType;
-  /** Tag the transaction gets. `null` = untagged (also after the tag was deleted). */
-  tagId: string | null;
+  /**
+   * Tags the transaction gets. Empty (also after every tag was deleted) = reuse the tags of the
+   * user's latest tagged transaction with the same title, else untagged.
+   */
+  tagIds: string[];
   /**
    * Optional day of month (1-31) the transaction is booked on, for credit card
    * billing: after this day it books on this day of the next month. `null` =
@@ -39,7 +42,7 @@ export interface SaveEmailTemplateInput {
   dateFormat: EmailTemplateDateFormat;
   /** Defaults to `expense` when omitted. */
   type?: EmailTemplateType;
-  tagId?: string | null;
+  tagIds?: string[];
   billingDay?: number | null;
   sampleEmail?: string;
 }

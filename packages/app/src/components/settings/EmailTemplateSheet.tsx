@@ -58,7 +58,7 @@ export function EmailTemplateSheet({ watcher, template, tags, initialSample, onS
   const [selection, setSelection] = useState({ start: 0, end: 0 });
   const [dateFormat, setDateFormat] = useState(DATE_FORMATS.find((format) => format.id === template?.dateFormat) ?? DATE_FORMATS[0]);
   const [isExpense, setIsExpense] = useState(template?.type !== 'income');
-  const [tag, setTag] = useState<TagDto | null>(tags.find((t) => t.id === template?.tagId) ?? null);
+  const [selectedTags, setSelectedTags] = useState<TagDto[]>(tags.filter((t) => template?.tagIds.includes(t.id)));
   const [billingDay, setBillingDay] = useState((template ? template.billingDay : watcher.transactionDay)?.toString() ?? '');
   const [sample, setSample] = useState(template?.sampleEmail ?? initialSample ?? '');
   const [busy, setBusy] = useState(false);
@@ -151,14 +151,14 @@ export function EmailTemplateSheet({ watcher, template, tags, initialSample, onS
       body,
       dateFormat: dateFormat.id,
       type: isExpense ? 'expense' : 'income',
-      tagId: tag?.id ?? null,
+      tagIds: selectedTags.map((t) => t.id),
       billingDay: parsedDay,
       sampleEmail: null,
     };
     const email = { bodyText: sample, emailDate: null };
     const result = parseWithTemplates([draft], email, new Set(tags.map((t) => t.id)));
     return result ? { status: 'match' as const, result, fields: matchTemplate(draft, sample) } : { status: 'no-match' as const };
-  }, [body, sample, name, dateFormat, isExpense, tag, parsedDay, tags, watcher.id]);
+  }, [body, sample, name, dateFormat, isExpense, selectedTags, parsedDay, tags, watcher.id]);
 
   const handleSave = async (close: () => void): Promise<void> => {
     setBusy(true);
@@ -167,7 +167,7 @@ export function EmailTemplateSheet({ watcher, template, tags, initialSample, onS
       await emailTemplatesService.save(
         userId,
         watcher.id,
-        { name, body, dateFormat: dateFormat.id, type: isExpense ? 'expense' : 'income', tagId: tag?.id ?? null, billingDay: parsedDay, sampleEmail: sample },
+        { name, body, dateFormat: dateFormat.id, type: isExpense ? 'expense' : 'income', tagIds: selectedTags.map((t) => t.id), billingDay: parsedDay, sampleEmail: sample },
         template?.id,
       );
       onSaved();
@@ -303,7 +303,7 @@ export function EmailTemplateSheet({ watcher, template, tags, initialSample, onS
 
             <View style={styles.field}>
               <Text style={styles.fieldLabel}>Tag</Text>
-              <TagPicker tags={tags} selected={tag ? [tag] : []} onChange={(selected) => setTag(selected.at(-1) ?? null)} />
+              <TagPicker tags={tags} selected={selectedTags} onChange={setSelectedTags} />
             </View>
 
             <View style={styles.field}>

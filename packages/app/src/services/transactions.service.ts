@@ -63,6 +63,11 @@ export class TransactionsService {
     return saved;
   }
 
+  /** Tags to give an untagged template match: those of the user's latest tagged transaction with the same title. */
+  tagIdsFromHistory(userId: string, title: string): Promise<string[]> {
+    return this.transactions.findLatestTagIdsByTitle(userId, title);
+  }
+
   async createTransferTransaction(userId: string, input: CreateTransferInput): Promise<Expense> {
     const { tagIds = [], date, amount, title, vaultId, targetVaultId } = input;
     const transactionDate = date ?? new Date().toISOString().split('T')[0];

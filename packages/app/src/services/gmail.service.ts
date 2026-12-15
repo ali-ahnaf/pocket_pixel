@@ -281,7 +281,8 @@ export class GmailService {
       if (!matched) return false;
 
       const { title, amount, type, date, tagIds } = matched.parsed;
-      await this.transactions.create(userId, { title, amount, type, date, tagIds, vaultId: watcher.vaultId });
+      const finalTagIds = tagIds.length > 0 ? tagIds : await this.transactions.tagIdsFromHistory(userId, title);
+      await this.transactions.create(userId, { title, amount, type, date, tagIds: finalTagIds, vaultId: watcher.vaultId });
       await this.pending.softDelete(userId, pendingId);
       logger.info('Logged Gmail email from template', { userId, templateId: matched.template.id });
       return true;

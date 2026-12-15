@@ -638,7 +638,7 @@ describe('Gmail on device', () => {
     // A listener on the debit vault for "purchase" mail with one template (tagged FOOD, billing day 25).
     const setUpListener = async (billingDay: number | null = 25): Promise<{ watcherId: string }> => {
       const watcher = await watchers.upsert(userId, debitVault.id, { gmailLabelId: BANKS, subjectFilter: 'purchase' });
-      await templates.save(userId, watcher.id ?? '', { name: 'City Bank', body: BODY, dateFormat: 'DMY', tagId: foodTag.id, billingDay });
+      await templates.save(userId, watcher.id ?? '', { name: 'City Bank', body: BODY, dateFormat: 'DMY', tagIds: [foodTag.id], billingDay });
       return { watcherId: watcher.id ?? '' };
     };
 
@@ -661,6 +661,39 @@ describe('Gmail on device', () => {
       expect(created[0]).toMatchObject({ vaultId: debitVault.id, type: 'expense', date: '2027-01-25' });
       expect(Number(created[0].amount)).toBe(3450);
       expect((await AppDataSource.getRepository(TransactionTag).findBy({ transactionId: created[0].id })).map((link) => link.tagId)).toEqual([foodTag.id]);
+    });
+
+    it('tags an untagged template match like the latest tagged transaction with the same title', async () => {
+      await connectAndBaseline();
+      const watcher = await watchers.upsert(userId, debitVault.id, { gmailLabelId: BANKS, subjectFilter: 'purchase' });
+      await templates.save(userId, watcher.id ?? '', { name: 'City Bank', body: BODY, dateFormat: 'DMY', tagIds: [], billingDay: null });
+      await transactions.create(userId, { title: 'hist mart', amount: 1, type: 'expense', date: '2026-11-01', tagIds: [foodTag.id] });
+      mailbox = [
+        { id: 'm-hist-1', folders: [BANKS], subject: 'Card purchase', html: alert('HIST MART') },
+        { id: 'm-hist-2', folders: [BANKS], subject: 'Card purchase', html: alert('NEW SHOP') },
+      ];
+
+      expect(await gmail.sync(userId)).toMatchObject({ logged: 2 });
+
+      const tagsOf = async (title: string): Promise<string[]> => {
+        const created = await AppDataSource.getRepository(Expense).findOneByOrFail({ userId, title });
+        return (await AppDataSource.getRepository(TransactionTag).findBy({ transactionId: created.id })).map((link) => link.tagId);
+      };
+      expect(await tagsOf('HIST MART')).toEqual([foodTag.id]);
+      expect(await tagsOf('NEW SHOP')).toEqual([]);
+    });
+
+    it('tags a template match from history when the user parses a queued email', async () => {
+      await connectAndBaseline();
+      const watcher = await watchers.upsert(userId, debitVault.id, { gmailLabelId: BANKS, subjectFilter: 'purchase' });
+      mailbox = [{ id: 'm-hist-late', folders: [BANKS], subject: 'Card purchase', html: alert('HIST CAFE', '10/12/2026') }];
+      await gmail.sync(userId);
+      const item = (await pending.list(userId)).find((i) => i.gmailMessageId === 'm-hist-late');
+      if (!item) throw new Error('expected a pending item');
+
+      await transactions.create(userId, { title: 'Hist Cafe', amount: 1, type: 'expense', date: '2026-11-01', tagIds: [foodTag.id] });
+      await templates.save(userId, watcher.id ?? '', { name: 'City Bank', body: BODY, dateFormat: 'DMY', tagIds: [], billingDay: null });
+      expect(await pending.parse(userId, item.id, await pending.getEmail(userId, item.id))).toMatchObject({ status: 'success', parsed: { title: 'HIST CAFE', tagIds: [foodTag.id] } });
     });
 
     it('keeps an email no template matches in the queue', async () => {
@@ -713,7 +746,7 @@ describe('Gmail on device', () => {
       const item = (await pending.list(userId)).find((i) => i.gmailMessageId === 'm-tpl-late');
       if (!item) throw new Error('expected a pending item');
 
-      await templates.save(userId, watcher.id ?? '', { name: 'City Bank', body: BODY, dateFormat: 'DMY', tagId: null, billingDay: null });
+      await templates.save(userId, watcher.id ?? '', { name: 'City Bank', body: BODY, dateFormat: 'DMY', tagIds: [], billingDay: null });
       expect(await pending.parse(userId, item.id, await pending.getEmail(userId, item.id))).toMatchObject({ status: 'success', parsed: { title: 'LATE CAFE', date: '2026-12-10', tagIds: [] } });
 
       expect(chat).not.toHaveBeenCalled();
@@ -744,14 +777,28 @@ describe('Gmail on device', () => {
       expect((await preferences.getOrCreate(userId)).aiFallbackEnabled).toBe(true);
     });
 
+    it('saves several tags on a template and keeps the rest when one is deleted', async () => {
+      const { watcherId } = await setUpListener();
+      const [a, b] = await AppDataSource.getRepository(Tag).save([
+        { userId, name: 'MULTI A' },
+        { userId, name: 'MULTI B' },
+      ]);
+      const saved = await templates.save(userId, watcherId, { name: 'Multi', body: BODY, dateFormat: 'DMY', tagIds: [a.id, b.id] });
+      expect(saved.tagIds).toEqual([a.id, b.id]);
+
+      await new TagsRepository().remove(a);
+
+      expect((await templates.listForUser(userId)).find((t) => t.id === saved.id)).toMatchObject({ tagIds: [b.id] });
+    });
+
     it('untags a template when its tag is deleted', async () => {
       const { watcherId } = await setUpListener();
       const tag = await AppDataSource.getRepository(Tag).save({ userId, name: 'TEMP' });
-      const saved = await templates.save(userId, watcherId, { name: 'Tagged', body: BODY, dateFormat: 'DMY', tagId: tag.id });
+      const saved = await templates.save(userId, watcherId, { name: 'Tagged', body: BODY, dateFormat: 'DMY', tagIds: [tag.id] });
 
       await new TagsRepository().remove(tag);
 
-      expect((await templates.listForUser(userId)).find((t) => t.id === saved.id)).toMatchObject({ tagId: null });
+      expect((await templates.listForUser(userId)).find((t) => t.id === saved.id)).toMatchObject({ tagIds: [] });
     });
 
     it('rejects bad templates and other users data, and soft-deletes on remove', async () => {
@@ -761,7 +808,7 @@ describe('Gmail on device', () => {
       const valid = { name: 'Ok', body: BODY, dateFormat: 'DMY' as const };
 
       await expect(templates.save(userId, 'missing-watcher', valid)).rejects.toMatchObject({ constructor: AppError, statusCode: 404 });
-      await expect(templates.save(userId, watcherId, { ...valid, tagId: otherTag.id })).rejects.toMatchObject({ statusCode: 404 });
+      await expect(templates.save(userId, watcherId, { ...valid, tagIds: [otherTag.id] })).rejects.toMatchObject({ statusCode: 404 });
       await expect(templates.save(userId, watcherId, { ...valid, body: 'Paid on {date}.' })).rejects.toMatchObject({ statusCode: 400 });
       await expect(templates.save(userId, watcherId, { ...valid, name: '  ' })).rejects.toMatchObject({ statusCode: 400 });
       await expect(templates.save(userId, watcherId, { ...valid, billingDay: 32 })).rejects.toMatchObject({ statusCode: 400 });
