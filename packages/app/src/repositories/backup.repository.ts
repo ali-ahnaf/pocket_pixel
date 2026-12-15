@@ -11,6 +11,7 @@ const RESTORED_TABLES = [
   'debts',
   'user_preferences',
   'vault_gmail_watchers',
+  'email_templates',
   'pending_gmail_expenses',
   'adventures',
   'adventure_items',

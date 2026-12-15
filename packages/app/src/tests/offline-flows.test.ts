@@ -20,6 +20,7 @@ jest.mock('../lib/auth/session-store', () => {
 // GmailService's defaults load Google Sign-In and expo-secure-store; these flows never connect Gmail.
 jest.mock('../lib/gmail/google-auth', () => ({ googleAuth: {} }));
 jest.mock('../lib/gmail/connection-store', () => ({ gmailConnectionStore: {} }));
+jest.mock('../lib/sms/inbox', () => ({ smsInbox: {}, smsCursorStore: {} }));
 
 const today = new Date().toISOString().slice(0, 10);
 const [year, month] = today.split('-').map(Number);

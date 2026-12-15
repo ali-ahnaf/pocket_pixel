@@ -1,7 +1,7 @@
 import { useState } from 'react';
-import { Image, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { ms } from 'react-native-size-matters';
-import { AVATARS, avatarSource } from '../lib/static';
+import { RETRO_AVATARS, retroCharacter, retroSprite } from '../lib/static';
 import { color, font, shadow, space, text } from '../theme';
 import { BottomSheetModal } from './BottomSheetModal';
 import { Button } from './Button';
@@ -14,6 +14,7 @@ export interface AvatarPickerModalProps {
 }
 
 const PAGE_SIZE = 6;
+const AVATARS = RETRO_AVATARS;
 const TOTAL_PAGES = Math.ceil(AVATARS.length / PAGE_SIZE);
 
 // Ported from packages/ui/src/components/AvatarPickerModal.tsx. Mount to open, unmount in onClose.
@@ -36,16 +37,17 @@ export function AvatarPickerModal({ currentAvatar, onSelect, onClose }: AvatarPi
               const avatar = pageAvatars[i];
               if (!avatar) return <View key={`empty-${i}`} style={styles.tile} />;
               const isSelected = avatar === selected;
+              const character = retroCharacter(avatar) ?? 'Knight';
               return (
                 <Pressable
                   key={avatar}
                   accessibilityRole="button"
-                  accessibilityLabel={`Avatar ${AVATARS.indexOf(avatar) + 1}`}
+                  accessibilityLabel={character}
                   accessibilityState={{ selected: isSelected }}
                   onPress={() => setSelected(avatar)}
                   style={[styles.tile, styles.option, isSelected ? styles.selected : styles.unselected]}
                 >
-                  <Image source={avatarSource(avatar)} style={styles.image} accessibilityIgnoresInvertColors />
+                  <PixelIcon name={retroSprite(character, isSelected ? 'rich' : 'tight')} size={ms(80)} />
                 </Pressable>
               );
             })}
@@ -97,10 +99,9 @@ const styles = StyleSheet.create({
   title: { fontFamily: font.heading, fontSize: ms(text.headlineMd.fontSize), color: color.primary, textTransform: 'uppercase' },
   grid: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', rowGap: ms(space[4]), paddingVertical: ms(space[2]) },
   tile: { width: '30%', aspectRatio: 1 },
-  option: { borderWidth: ms(4), overflow: 'hidden' },
+  option: { borderWidth: ms(4), overflow: 'hidden', alignItems: 'center', justifyContent: 'center', backgroundColor: color.surfaceHigh },
   selected: { borderColor: color.primary, boxShadow: shadow.coin, transform: [{ scale: 1.05 }] },
   unselected: { borderColor: color.border, opacity: 0.7 },
-  image: { width: '100%', height: '100%' },
   pager: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   pageButton: { width: ms(36), height: ms(36), alignItems: 'center', justifyContent: 'center', borderWidth: ms(4), borderColor: color.border },
   disabled: { opacity: 0.3 },

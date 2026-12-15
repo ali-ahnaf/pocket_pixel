@@ -1,7 +1,7 @@
 import type { CreateRecurringInput, CreateTagInput, CreateVaultInput, RecurringDto, TagDto, VaultDto } from '@expense-tracker/shared';
 import { useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
-import { Alert, Image, Pressable, SectionList, type SectionListRenderItem, StyleSheet, Text, View } from 'react-native';
+import { Alert, Pressable, SectionList, type SectionListRenderItem, StyleSheet, Text, View } from 'react-native';
 import { ms } from 'react-native-size-matters';
 import { AppBar } from '../../components/AppBar';
 import { AvatarPickerModal } from '../../components/AvatarPickerModal';
@@ -19,10 +19,12 @@ import { VaultCard } from '../../components/profile/VaultCard';
 import { VaultFormSheet } from '../../components/profile/VaultFormSheet';
 import { useLocalUserId } from '../../hooks/DatabaseProvider';
 import { useUser } from '../../hooks/useUser';
-import { AVATARS, avatarSource } from '../../lib/static';
+import { useWealth } from '../../hooks/useWealth';
+import { RETRO_AVATARS, TIER_LABEL } from '../../lib/static';
 import { logger, recurringService, tagsService, usersService, vaultsService } from '../../services';
 import { color, font, shadow, gutter, space, text } from '../../theme';
 import { PixelIcon } from '../../components/PixelIcon';
+import { Loot, RetroAvatar } from '../../components/RetroAvatar';
 
 type Item = RecurringDto | TagDto;
 interface Section {
@@ -53,6 +55,7 @@ const Spacer = (): React.JSX.Element => <View style={styles.spacer} />;
 export default function ProfileScreen() {
   const userId = useLocalUserId();
   const { user } = useUser();
+  const { tier, cue, poke } = useWealth({ greet: true });
   const [loading, setLoading] = useState(true);
   const [vaults, setVaults] = useState<VaultDto[]>([]);
   const [tags, setTags] = useState<TagDto[]>([]);
@@ -64,7 +67,7 @@ export default function ProfileScreen() {
   const [sheet, setSheet] = useState<Sheet | null>(null);
 
   const playerName = draftName ?? user?.name ?? '';
-  const avatar = draftAvatar ?? user?.avatar ?? AVATARS[0];
+  const avatar = draftAvatar ?? user?.avatar ?? RETRO_AVATARS[0];
   const toggle = (key: keyof typeof open): void => setOpen((prev) => ({ ...prev, [key]: !prev[key] }));
   const closeSheet = (): void => setSheet(null);
 
@@ -158,11 +161,16 @@ export default function ProfileScreen() {
         <SectionHeader icon="User" title="Player Profile" open={open.profile} onToggle={() => toggle('profile')} />
         {open.profile && (
           <Card style={styles.profileCard}>
-            <View style={styles.avatarWrap}>
-              <Image source={avatarSource(avatar)} style={styles.avatar} accessibilityLabel="Profile avatar" />
-              <Pressable accessibilityRole="button" accessibilityLabel="Change avatar" hitSlop={8} onPress={() => setSheet({ kind: 'avatar' })} style={styles.avatarEdit}>
-                <PixelIcon name="Pencil" size={ms(18)} />
-              </Pressable>
+            <View style={styles.avatarRow}>
+              <View style={styles.avatarWrap}>
+                <Pressable accessibilityRole="button" accessibilityLabel={`Profile avatar. Money status: ${TIER_LABEL[tier]}. Tap to chat`} onPress={poke}>
+                  <RetroAvatar avatar={avatar} tier={tier} size={ms(88)} cue={cue} />
+                </Pressable>
+                <Pressable accessibilityRole="button" accessibilityLabel="Change avatar" hitSlop={8} onPress={() => setSheet({ kind: 'avatar' })} style={styles.avatarEdit}>
+                  <PixelIcon name="Pencil" size={ms(18)} />
+                </Pressable>
+              </View>
+              <Loot tier={tier} size={ms(32)} />
             </View>
             <Input label="Player Name" value={playerName} onChangeText={setDraftName} />
             <Button label="Save changes" onPress={saveProfile} />
@@ -266,8 +274,9 @@ const styles = StyleSheet.create({
   spacer: { height: ms(space[3]) },
   muted: { fontFamily: font.body, fontSize: ms(text.bodySm.fontSize), lineHeight: ms(text.bodySm.lineHeight), color: color.onSurfaceVariant },
   profileCard: { gap: ms(space[5]), padding: ms(space[6]), backgroundColor: color.surfaceLow, borderColor: color.secondaryContainer, boxShadow: shadow.toggleActive },
+  // zIndex keeps the speech bubble above the fields below it.
+  avatarRow: { zIndex: 1, flexDirection: 'row', alignItems: 'flex-end', gap: ms(space[4]) },
   avatarWrap: { width: ms(96), height: ms(96), borderWidth: ms(4), borderColor: color.border },
-  avatar: { width: '100%', height: '100%' },
   avatarEdit: {
     position: 'absolute',
     right: ms(-8),

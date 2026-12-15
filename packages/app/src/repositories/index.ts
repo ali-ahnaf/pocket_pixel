@@ -10,6 +10,7 @@ import { VaultGmailWatchersRepository } from './vault-gmail-watchers.repository'
 import { PendingGmailExpenseRepository } from './pending-gmail-expense.repository';
 import { BackupRepository } from './backup.repository';
 import { AdventuresRepository } from './adventures.repository';
+import { EmailTemplatesRepository } from './email-templates.repository';
 
 export const transactionsRepository = new TransactionsRepository();
 export const usersRepository = new UsersRepository();
@@ -23,6 +24,7 @@ export const vaultGmailWatchersRepository = new VaultGmailWatchersRepository();
 export const pendingGmailExpenseRepository = new PendingGmailExpenseRepository();
 export const backupRepository = new BackupRepository();
 export const adventuresRepository = new AdventuresRepository();
+export const emailTemplatesRepository = new EmailTemplatesRepository();
 
 export {
   TransactionsRepository,
@@ -37,4 +39,5 @@ export {
   PendingGmailExpenseRepository,
   BackupRepository,
   AdventuresRepository,
+  EmailTemplatesRepository,
 };

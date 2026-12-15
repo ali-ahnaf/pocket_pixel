@@ -1,15 +1,22 @@
+import type { WatcherSource } from '@expense-tracker/shared';
 import { DataSource, Repository } from 'typeorm';
 import { AppDataSource } from '../db/data-source';
 import { PendingGmailExpense } from '../entities/PendingGmailExpense.entity';
 
-/** Fields needed to enqueue a pointer — the subject line, never the email body/content. */
+/** Fields needed to enqueue an item. A Gmail item is a pointer (never the email body); an SMS item carries its body. */
 export interface PendingGmailExpenseFields {
   gmailMessageId: string;
   vaultId: string;
   subject: string | null;
   guidanceHint: string | null;
   transactionDay: number | null;
+  /** The listener that caught the email, so its templates can be tried at review time. */
+  watcherId: string | null;
   receivedAt: string | null;
+  /** SMS rows only; Gmail rows leave these out. */
+  source?: WatcherSource;
+  smsSender?: string | null;
+  smsBody?: string | null;
 }
 
 /**

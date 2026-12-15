@@ -34,6 +34,10 @@ export class UserPreference extends BaseEntity {
   @Column({ type: 'boolean', default: false })
   requireAiParseApproval: boolean;
 
+  // When on, an email no template matches is parsed by AI. When off, it stays in the queue for review.
+  @Column({ type: 'boolean', default: true })
+  aiFallbackEnabled: boolean;
+
   @OneToOne(() => User, { onDelete: 'CASCADE' })
   @JoinColumn({ name: 'userId' })
   user: User;

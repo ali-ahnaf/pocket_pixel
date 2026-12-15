@@ -25,6 +25,7 @@ export const color = {
   errorContainer: '#93000a',
   onErrorContainer: '#ffdad6',
   overlay: 'rgba(0, 0, 0, 0.7)',
+  gridLine: 'rgba(255, 255, 255, 0.04)',
 };
 
 export const font = {

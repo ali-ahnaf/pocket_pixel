@@ -1,3 +1,4 @@
+import type { WatcherSource } from '@expense-tracker/shared';
 import { Entity, PrimaryGeneratedColumn, Column, Index, ManyToOne, JoinColumn } from 'typeorm';
 import { User } from './User.entity';
 import { Vault } from './Vault.entity';
@@ -26,8 +27,19 @@ export class PendingGmailExpense extends BaseEntity {
   @Column({ type: 'varchar' })
   userId: string;
 
+  /** Gmail message id, or `sms:<android sms id>` for SMS so the unique index dedupes both. */
   @Column({ type: 'varchar' })
   gmailMessageId: string;
+
+  @Column({ type: 'varchar', default: 'gmail' })
+  source: WatcherSource;
+
+  /** SMS only: sender and body are stored, because an SMS cannot be re-fetched like a Gmail message. */
+  @Column({ type: 'varchar', nullable: true })
+  smsSender: string | null;
+
+  @Column({ type: 'text', nullable: true })
+  smsBody: string | null;
 
   @Column({ type: 'varchar' })
   vaultId: string;
@@ -41,6 +53,10 @@ export class PendingGmailExpense extends BaseEntity {
 
   @Column({ type: 'integer', nullable: true })
   transactionDay: number | null;
+
+  /** The listener that caught the email, so its templates can be tried at review time. Nullable: rows enqueued before templates have none and skip them. */
+  @Column({ type: 'varchar', nullable: true })
+  watcherId: string | null;
 
   /** ISO time Gmail received the email. Nullable: rows enqueued before it was captured have none. */
   @Column({ type: 'varchar', nullable: true })

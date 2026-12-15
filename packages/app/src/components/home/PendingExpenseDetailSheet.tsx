@@ -8,6 +8,7 @@ import { formatCurrency } from '../../lib/formatters';
 import { pendingGmailExpenseService } from '../../services';
 import { color, font, space, text } from '../../theme';
 import { AiSetupLink } from '../AiSetupLink';
+import { Badge } from '../Badge';
 import { BottomSheetModal } from '../BottomSheetModal';
 import { Button } from '../Button';
 import { EmailPreview } from '../EmailPreview';
@@ -20,21 +21,25 @@ export interface PendingExpenseDetailSheetProps {
   onResolved: (id: string, transactionCreated: boolean) => void;
   /** With "Review AI-parsed emails" on: the AI's result, for the user to approve in the log form. Nothing is saved yet. */
   onParsedForReview: (item: PendingGmailExpenseDto, parsed: ParsedEmailDto) => void;
+  /** The user wants a template made from this item's email or text. The sheet closes itself first. */
+  onMakeTemplate: (item: PendingGmailExpenseDto, sample: string) => void;
   onClose: () => void;
 }
 
 const errorMessage = (err: unknown): string => (err instanceof Error ? err.message : 'Something went wrong');
 
 // Port of packages/ui/src/components/pending-expenses/PendingExpenseDetailModal.tsx. Re-fetches the email from Gmail on open.
-export function PendingExpenseDetailSheet({ item, onResolved, onParsedForReview, onClose }: PendingExpenseDetailSheetProps) {
+export function PendingExpenseDetailSheet({ item, onResolved, onParsedForReview, onMakeTemplate, onClose }: PendingExpenseDetailSheetProps) {
   const userId = useLocalUserId();
-  const { requireAiParseApproval } = useDisplaySettings();
+  const { requireAiParseApproval, aiFallbackEnabled } = useDisplaySettings();
   const [email, setEmail] = useState<PendingExpenseEmailDto | null>(null);
   const [emailError, setEmailError] = useState<string | null>(null);
   const [busy, setBusy] = useState<'parsing' | 'dismissing' | null>(null);
   const [parseError, setParseError] = useState<string | null>(null);
   const [needsAiSetup, setNeedsAiSetup] = useState(false);
   const [unmatched, setUnmatched] = useState(false);
+  // Null until the email has loaded and the item's templates have been run on it.
+  const [templateFits, setTemplateFits] = useState<boolean | null>(null);
 
   useEffect(() => {
     let active = true;
@@ -46,6 +51,18 @@ export function PendingExpenseDetailSheet({ item, onResolved, onParsedForReview,
       active = false;
     };
   }, [userId, item.id]);
+
+  useEffect(() => {
+    if (!email) return;
+    let active = true;
+    pendingGmailExpenseService.hasMatchingTemplate(userId, item.id, email).then(
+      (fits) => active && setTemplateFits(fits),
+      () => undefined,
+    );
+    return () => {
+      active = false;
+    };
+  }, [userId, item.id, email]);
 
   const handleParse = async (close: () => void): Promise<void> => {
     if (!email) return;
@@ -94,7 +111,11 @@ export function PendingExpenseDetailSheet({ item, onResolved, onParsedForReview,
       {(close) => (
         <>
           <SheetHeader title="Review Expense" icon="Mail" onClose={close} />
-          <Text style={styles.vault}>{item.vaultName}</Text>
+          <View style={styles.meta}>
+            <Text style={styles.vault}>{item.vaultName}</Text>
+            {templateFits === true ? <Badge label="Template" variant="primary" icon="Check" /> : null}
+            {templateFits === false ? <Badge label="No template" variant="error" icon="CircleHelp" /> : null}
+          </View>
           {item.guidanceHint ? <Text style={styles.guidance}>Guidance: {item.guidanceHint}</Text> : null}
 
           {!email && !emailError && <Text style={styles.status}>Fetching the email…</Text>}
@@ -115,11 +136,30 @@ export function PendingExpenseDetailSheet({ item, onResolved, onParsedForReview,
 
           {unmatched && (
             <View style={styles.errorBox}>
-              <Text style={styles.status}>Not a transaction. Dismiss this item</Text>
+              <Text style={styles.status}>
+                {aiFallbackEnabled
+                  ? 'Not a transaction. Dismiss this item'
+                  : `No template matches this ${item.source === 'sms' ? 'text. Add one in SMS' : 'email. Add one in Gmail'} settings, or dismiss it`}
+              </Text>
             </View>
           )}
 
-          <Button label={busy === 'parsing' ? 'Parsing…' : 'Parse With AI'} icon="Sparkles" disabled={!email || busy !== null} onPress={() => handleParse(close)} />
+          {/* With AI off, Parse only helps when a template fits (one added after the item was queued). */}
+          {aiFallbackEnabled || templateFits === true ? (
+            <Button label={busy === 'parsing' ? 'Parsing…' : 'Parse'} icon="Sparkles" disabled={!email || busy !== null} onPress={() => handleParse(close)} />
+          ) : null}
+          {email && templateFits === false && item.watcherId ? (
+            <Button
+              label="Make template"
+              icon="FileText"
+              variant="ghost"
+              disabled={busy !== null}
+              onPress={() => {
+                onMakeTemplate(item, email.bodyText);
+                close();
+              }}
+            />
+          ) : null}
           <Button label={busy === 'dismissing' ? 'Dismissing…' : 'Dismiss'} icon="Trash" variant="danger" disabled={busy !== null} onPress={() => handleDismiss(close)} />
         </>
       )}
@@ -128,6 +168,7 @@ export function PendingExpenseDetailSheet({ item, onResolved, onParsedForReview,
 }
 
 const styles = StyleSheet.create({
+  meta: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: ms(space[1]) },
   vault: {
     alignSelf: 'flex-start',
     fontFamily: font.mono,

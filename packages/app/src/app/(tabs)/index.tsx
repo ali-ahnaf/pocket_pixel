@@ -340,7 +340,7 @@ export default function Home() {
 
   return (
     <View style={styles.screen}>
-      <AppBar />
+      <AppBar refreshKey={transactions} />
       <FlatList
         data={items}
         keyExtractor={keyExtractor}

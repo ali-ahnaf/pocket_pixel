@@ -1,13 +1,15 @@
 import { type Href, router } from 'expo-router';
 import { useState } from 'react';
-import { Image, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ms } from 'react-native-size-matters';
 import { useAuth } from '../hooks/AuthProvider';
 import { useUser } from '../hooks/useUser';
-import { avatarSource } from '../lib/static';
+import { useWealth } from '../hooks/useWealth';
+import { TIER_LABEL } from '../lib/static';
 import { color, font, shadow, gutter, space, text } from '../theme';
 import { PixelIcon, PixelIconName } from './PixelIcon';
+import { Loot, RetroAvatar } from './RetroAvatar';
 import { SheetHeader } from './SheetHeader';
 import { SidebarModal } from './SidebarModal';
 
@@ -17,12 +19,20 @@ const MENU: { label: string; icon: PixelIconName; href: Href }[] = [
   { label: 'Settings', icon: 'Settings', href: '/settings' },
   { label: 'OpenRouter AI', icon: 'Sparkles', href: '/settings/ai' },
   { label: 'Gmail', icon: 'Mail', href: '/settings/google-oauth' },
+  // Only Android lets an app read SMS.
+  ...(Platform.OS === 'android' ? [{ label: 'SMS', icon: 'MessageCircle' as const, href: '/settings/sms' as const }] : []),
 ];
 
+export interface AppBarProps {
+  /** Change it after this month's transactions change, so the avatar reacts to new income or spending. */
+  refreshKey?: unknown;
+}
+
 // Ported from packages/ui/src/components/AppBar.tsx and Sidebar.tsx.
-export function AppBar() {
+export function AppBar({ refreshKey }: AppBarProps = {}) {
   const insets = useSafeAreaInsets();
   const { user } = useUser();
+  const { tier, cue } = useWealth({ refreshKey });
   const { signOut } = useAuth();
   const [menuOpen, setMenuOpen] = useState(false);
 
@@ -34,8 +44,11 @@ export function AppBar() {
       <Text style={styles.title} accessibilityRole="header">
         Pocket Pixel
       </Text>
-      <Pressable accessibilityRole="button" accessibilityLabel="Open profile" hitSlop={4} onPress={() => router.navigate('/profile')} style={styles.avatar}>
-        <Image source={avatarSource(user?.avatar)} style={styles.avatarImage} accessibilityIgnoresInvertColors />
+      <Pressable accessibilityRole="button" accessibilityLabel={`Open profile. Money status: ${TIER_LABEL[tier]}`} hitSlop={4} onPress={() => router.navigate('/profile')} style={styles.avatar}>
+        <RetroAvatar avatar={user?.avatar} tier={tier} size={ms(36)} cue={cue} bubbleSide="right" />
+        <View style={styles.avatarBadge}>
+          <Loot tier={tier} size={ms(14)} limit={1} />
+        </View>
       </Pressable>
 
       {menuOpen ? (
@@ -79,6 +92,8 @@ export function AppBar() {
 
 const styles = StyleSheet.create({
   bar: {
+    // Above the screen content, so the avatar's speech bubble can overlap it.
+    zIndex: 1,
     flexDirection: 'row',
     alignItems: 'center',
     gap: ms(space[3]),
@@ -91,8 +106,8 @@ const styles = StyleSheet.create({
   iconButton: { width: ms(44), height: ms(44), alignItems: 'center', justifyContent: 'center', backgroundColor: color.surfaceHigh, borderWidth: ms(4), borderColor: color.border },
   pressed: { transform: [{ translateY: 2 }] },
   title: { flex: 1, textAlign: 'center', fontFamily: font.heading, fontSize: ms(text.headlineMd.fontSize), color: color.primary, textTransform: 'uppercase' },
-  avatar: { width: ms(44), height: ms(44), borderWidth: ms(4), borderColor: color.border, backgroundColor: color.secondaryContainer, boxShadow: shadow.toggleActive, overflow: 'hidden' },
-  avatarImage: { width: '100%', height: '100%' },
+  avatar: { width: ms(44), height: ms(44), borderWidth: ms(4), borderColor: color.border, backgroundColor: color.secondaryContainer, boxShadow: shadow.toggleActive },
+  avatarBadge: { position: 'absolute', left: ms(-10), bottom: ms(-8) },
   menuItem: {
     flexDirection: 'row',
     alignItems: 'center',

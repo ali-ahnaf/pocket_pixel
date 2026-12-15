@@ -1,6 +1,6 @@
 import { useRouter } from 'expo-router';
 import { useState } from 'react';
-import { Image, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { ms } from 'react-native-size-matters';
 import { AuthCard } from '../components/auth/AuthCard';
 import { AuthLogo } from '../components/auth/AuthLogo';
@@ -9,9 +9,10 @@ import { AuthSwitchLink } from '../components/auth/AuthSwitchLink';
 import { AvatarPickerModal } from '../components/AvatarPickerModal';
 import { Button } from '../components/Button';
 import { Input } from '../components/Input';
+import { RetroAvatar } from '../components/RetroAvatar';
 import { AppError } from '../errors/app-error';
 import { useAuth } from '../hooks/AuthProvider';
-import { AVATARS, avatarSource } from '../lib/static';
+import { RETRO_AVATARS, retroCharacter } from '../lib/static';
 import { color, font, shadow, space, text } from '../theme';
 
 interface SignUpErrors {
@@ -27,7 +28,7 @@ export default function SignUpScreen() {
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
-  const [selectedAvatar, setSelectedAvatar] = useState(AVATARS[0]);
+  const [selectedAvatar, setSelectedAvatar] = useState(RETRO_AVATARS[0]);
   const [isAvatarModalOpen, setIsAvatarModalOpen] = useState(false);
   const [errors, setErrors] = useState<SignUpErrors>({});
   const [loading, setLoading] = useState(false);
@@ -70,16 +71,16 @@ export default function SignUpScreen() {
           <Text style={styles.label}>Choose Avatar</Text>
           <Pressable
             accessibilityRole="button"
-            accessibilityLabel={`Avatar ${AVATARS.indexOf(selectedAvatar) + 1} selected. Change avatar`}
+            accessibilityLabel={`${retroCharacter(selectedAvatar)} selected. Change avatar`}
             onPress={() => setIsAvatarModalOpen(true)}
             style={({ pressed }) => [styles.avatarButton, pressed && styles.avatarButtonPressed]}
           >
             <View style={styles.avatarFrame}>
-              <Image source={avatarSource(selectedAvatar)} style={styles.avatarImage} accessibilityIgnoresInvertColors />
+              <RetroAvatar avatar={selectedAvatar} tier="comfy" size={ms(48)} />
             </View>
             <View style={styles.avatarText}>
               <Text style={styles.selectedLabel}>SELECTED</Text>
-              <Text style={styles.avatarName}>Avatar {AVATARS.indexOf(selectedAvatar) + 1}</Text>
+              <Text style={styles.avatarName}>{retroCharacter(selectedAvatar)}</Text>
             </View>
             <Text style={styles.changeText}>Change</Text>
           </Pressable>
@@ -167,7 +168,6 @@ const styles = StyleSheet.create({
   },
   avatarButtonPressed: { backgroundColor: color.surfaceHigh },
   avatarFrame: { width: ms(56), height: ms(56), borderWidth: ms(4), borderColor: color.primary, overflow: 'hidden', boxShadow: shadow.coin },
-  avatarImage: { width: '100%', height: '100%' },
   avatarText: { flex: 1 },
   selectedLabel: { fontFamily: font.mono, fontSize: ms(11), color: color.primary, letterSpacing: 2 },
   avatarName: { fontFamily: font.body, fontSize: ms(text.bodySm.fontSize), lineHeight: ms(text.bodySm.lineHeight), color: color.onSurfaceVariant, marginTop: ms(2) },

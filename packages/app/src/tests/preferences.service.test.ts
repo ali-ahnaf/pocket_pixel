@@ -49,9 +49,24 @@ describe('PreferencesService', () => {
 
       const result = await service.getOrCreate('user-1');
 
-      expect(preferences.createEntity).toHaveBeenCalledWith({ userId: 'user-1', showIncome: false, showExpense: false, pushEnabled: false, aiTransactionEntryEnabled: false });
+      expect(preferences.createEntity).toHaveBeenCalledWith({ userId: 'user-1', showIncome: false, showExpense: false, pushEnabled: false, aiTransactionEntryEnabled: false, aiFallbackEnabled: true });
       expect(preferences.save).toHaveBeenCalledTimes(1);
       expect(result).toBe(saved);
+    });
+
+    it('returns the row another caller created first when the insert hits the unique userId index', async () => {
+      const winner = buildPreference();
+      preferences.findByUserId.mockResolvedValueOnce(null).mockResolvedValueOnce(winner);
+      preferences.save.mockRejectedValue(new Error('UNIQUE constraint failed: user_preferences.userId'));
+
+      expect(await service.getOrCreate('user-1')).toBe(winner);
+    });
+
+    it('rethrows a failed insert when no row exists afterwards', async () => {
+      preferences.findByUserId.mockResolvedValue(null);
+      preferences.save.mockRejectedValue(new Error('disk full'));
+
+      await expect(service.getOrCreate('user-1')).rejects.toThrow('disk full');
     });
   });
 
