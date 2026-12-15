@@ -11,6 +11,8 @@
     "build": "npm run build --workspaces --if-present",
     "build:shared": "npm run build --workspace=packages/shared",
     "test:app": "npm run test --workspace=packages/app",
-    "test:e2e": "packages/app/.maestro/run.sh"
+    "test:e2e": "packages/app/.maestro/run.sh",
+    "db:restore:ios": "scripts/restore-ios-db.sh",
+    "db:restore:android": "scripts/restore-android-db.sh"
   }
 }
