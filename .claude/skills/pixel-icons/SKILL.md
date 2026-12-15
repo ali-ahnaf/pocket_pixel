@@ -48,7 +48,7 @@ For more than about 10 icons, split them across parallel subagents, one batch fi
 
 ## Adding a vault or tag icon
 
-The icon picker lists `AVAILABLE_ICONS` in `src/lib/static.ts`, which mirrors the web list in `packages/ui/src/lib/helpers/static.ts`. Add a sprite and, only if the web list gets the same name, add it to both lists. A name that has a sprite but is not in `AVAILABLE_ICONS` is a UI-only icon and is fine.
+The icon picker lists `AVAILABLE_ICONS` in `src/lib/static.ts`. Add a sprite and, if users should be able to pick it, add its name to that list. A name that has a sprite but is not in `AVAILABLE_ICONS` is a UI-only icon and is fine.
 
 ## Using icons in screens
 

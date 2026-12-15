@@ -1,6 +1,6 @@
 ---
 trigger: glob
-description: use it when working with API code located in packages/api/* workspace
+description: use it when working with TypeScript code in packages/app or packages/shared
 globs: **/**/*.ts
 ---
 
@@ -60,7 +60,7 @@ The application we are working on uses the following tech stack:
 
 ### Contracts (shared DTOs)
 
-- All DTOs that pass between the API and the UI MUST live in `packages/shared/src/contracts/`.
+- All DTOs shared between services and screens MUST live in `packages/shared/src/contracts/`.
 - Group contracts by domain (e.g. `contracts/transactions.ts`) and re-export them from `contracts/index.ts`, which is re-exported from `packages/shared/src/index.ts`.
-- Import these contracts from `@expense-tracker/shared` in both the API and UI — never redefine request/response DTOs locally inside `packages/api` or `packages/ui`.
+- Import these contracts from `@expense-tracker/shared` in the app. Never redefine these DTOs locally inside `packages/app`.
 - After changing any fiels in the `packages/shared` workspace, rebuild the shared package (`npm run build:shared`) so consumers pick up the updated types.

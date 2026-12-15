@@ -1,6 +1,6 @@
 # Design system and layout
 
-Assumption: design tokens live in `src/theme.ts` (create it when starting `packages/app`). Port the look from the web app's Tailwind config and `packages/ui/src/app/globals.css` rather than inventing a new palette. Ask the user if the native app should look the same as the web app.
+Design tokens live in `src/theme.ts`. Use them rather than inventing a new palette.
 
 ## Tokens
 
