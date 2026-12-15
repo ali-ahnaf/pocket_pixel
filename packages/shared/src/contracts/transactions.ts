@@ -6,6 +6,11 @@ export interface ListTransactionsQuery {
   month?: number;
   year?: number;
   period?: 'all';
+  type?: TransactionType;
+  /** Empty or omitted means every vault. */
+  vaultIds?: string[];
+  /** Return only this many transactions, largest amount first. */
+  top?: number;
 }
 
 export interface CreateTransactionInput {

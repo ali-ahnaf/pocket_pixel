@@ -19,8 +19,14 @@ export class AnalyticsService {
     return this.analytics.yearly(userId, vaultIds);
   }
 
-  vaults(userId: string, vaultIds?: string[]): Promise<AnalyticsRow[]> {
-    return this.analytics.byVault(userId, vaultIds);
+  /** All-time totals per month, vault and type. */
+  monthlyByVault(userId: string, vaultIds?: string[]): Promise<{ month: string; vaultId: string | null; type: string; total: number }[]> {
+    return this.analytics.byMonthAndVault(userId, vaultIds);
+  }
+
+  /** All-time expense total per tag, biggest first. The null tag is untagged spending. */
+  tagExpenses(userId: string, vaultIds?: string[]): Promise<{ tag: string | null; total: number }[]> {
+    return this.analytics.expensesByTag(userId, vaultIds);
   }
 
   tags(userId: string, year: number, vaultIds?: string[]): Promise<AnalyticsRow[]> {

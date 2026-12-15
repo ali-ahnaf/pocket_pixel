@@ -22,7 +22,8 @@ export class TransactionsService {
       throw new AppError('month and year are required unless period=all', 400);
     }
 
-    const filter: TransactionDateFilter = allTime ? { allTime: true } : { month: query.month, year: query.year };
+    const { type, vaultIds, top } = query;
+    const filter: TransactionDateFilter = { ...(allTime ? { allTime: true } : { month: query.month, year: query.year }), ...(type && { type }), ...(vaultIds && { vaultIds }), ...(top && { top }) };
 
     const transactions = await this.transactions.findManyForUser(userId, filter);
     logger.debug('Listed transactions', { userId, count: transactions.length, allTime });

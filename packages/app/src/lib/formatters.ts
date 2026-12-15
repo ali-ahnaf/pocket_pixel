@@ -3,6 +3,15 @@ export function formatCurrency(amount: number): string {
   return `⛁ ${Math.abs(amount).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 }
 
+/** Whole coins without a sign, for the stats page. */
+export function formatCoins(amount: number): string {
+  return `⛁ ${Math.abs(amount).toLocaleString('en-US', { maximumFractionDigits: 0 })}`;
+}
+
+export function formatSignedCoins(amount: number): string {
+  return `${amount < 0 ? '-' : '+'}${formatCoins(amount)}`;
+}
+
 export function formatDate(dateStr: string): string {
   const [year, month, day] = dateStr.split('-').map(Number);
   return new Date(year, month - 1, day).toLocaleDateString('en-US', { month: 'short', day: 'numeric' });

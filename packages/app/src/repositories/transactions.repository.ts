@@ -1,12 +1,17 @@
-import { Between, DataSource, FindOptionsWhere, IsNull, Not, Repository } from 'typeorm';
+import { Between, DataSource, FindOptionsWhere, In, IsNull, Not, Repository } from 'typeorm';
 import { AppDataSource } from '../db/data-source';
-import { Expense } from '../entities/Expense.entity';
+import { Expense, TransactionType } from '../entities/Expense.entity';
 import { TransactionTag } from '../entities/TransactionTag.entity';
 
 export interface TransactionDateFilter {
   month?: number;
   year?: number;
   allTime?: boolean;
+  type?: TransactionType;
+  /** Empty or omitted means every vault. */
+  vaultIds?: string[];
+  /** Return only this many rows, largest amount first. */
+  top?: number;
 }
 
 /**
@@ -35,10 +40,14 @@ export class TransactionsRepository {
       where.date = this.buildMonthRange(filter.month!, filter.year!);
     }
 
+    if (filter.type) where.type = filter.type;
+    if (filter.vaultIds?.length) where.vaultId = In(filter.vaultIds);
+
     return this.repo.find({
       where,
       relations: ['transactionTags', 'transactionTags.tag', 'vault'],
-      order: { updatedAt: 'DESC' },
+      order: filter.top ? { amount: 'DESC', date: 'DESC' } : { updatedAt: 'DESC' },
+      take: filter.top,
     });
   }
 

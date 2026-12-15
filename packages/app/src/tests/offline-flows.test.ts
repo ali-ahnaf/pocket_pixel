@@ -79,6 +79,37 @@ describe('offline flows', () => {
     expect(listed).toEqual([expect.objectContaining({ id: created.id, amount: 12.5, type: 'expense', date: today, tags: [expect.objectContaining({ id: tag.id, name: 'Food' })] })]);
   });
 
+  it('counts all-time live transactions per tag', async () => {
+    const food = await tagsService.create(userId, { name: 'Food' });
+    const unused = await tagsService.create(userId, { name: 'Unused' });
+    const first = await transactionsService.create(userId, { amount: 5, type: 'expense', title: 'A', tagIds: [food.id], date: today });
+    const second = await transactionsService.create(userId, { amount: 6, type: 'expense', title: 'B', tagIds: [food.id], date: addDays(today, -400) });
+    expect((await tagsService.transactionCounts(userId))[food.id]).toBe(2);
+
+    await transactionsService.remove(userId, first.id);
+    const counts = await tagsService.transactionCounts(userId);
+    expect(counts[food.id]).toBe(1);
+    expect(counts[unused.id]).toBeUndefined();
+
+    // The DB is shared across tests; remove the old-dated row so later analytics assertions are unaffected.
+    await transactionsService.remove(userId, second.id);
+  });
+
+  it('computes the all-time net balance per vault', async () => {
+    const vault = await vaultsService.create(userId, { name: 'Balance Check' });
+    const income = await transactionsService.create(userId, { amount: 100, type: 'income', title: 'Pay', tagIds: [], vaultId: vault.id, date: today });
+    const expense = await transactionsService.create(userId, { amount: 30.5, type: 'expense', title: 'Food', tagIds: [], vaultId: vault.id, date: today });
+    const deleted = await transactionsService.create(userId, { amount: 9, type: 'expense', title: 'Oops', tagIds: [], vaultId: vault.id, date: today });
+    await transactionsService.remove(userId, deleted.id);
+
+    expect((await vaultsService.netBalances(userId))[vault.id]).toBe(69.5);
+
+    // The DB is shared across tests; remove the rows so later analytics assertions are unaffected.
+    await transactionsService.remove(userId, income.id);
+    await transactionsService.remove(userId, expense.id);
+    expect((await vaultsService.netBalances(userId))[vault.id]).toBeUndefined();
+  });
+
   it('creates two rows for a transfer between two vaults and rejects a same-vault transfer', async () => {
     const [main] = await vaultsService.list(userId);
     const savings = await vaultsService.create(userId, { name: 'Savings' });
@@ -283,8 +314,44 @@ describe('offline flows', () => {
     expect(totalOf(await analyticsService.yearly(vaultUserId, [main.id, side.id]))).toBe(35);
     expect(totalOf(await analyticsService.monthly(vaultUserId, year, [side.id]))).toBe(25);
     expect(totalOf(await analyticsService.tags(vaultUserId, year, [main.id]))).toBe(10);
-    expect(await analyticsService.vaults(vaultUserId, [side.id])).toEqual([expect.objectContaining({ vaultId: side.id, type: 'expense', total: 25 })]);
-    expect(totalOf(await analyticsService.vaults(vaultUserId))).toBe(35);
+  });
+
+  it('aggregates all-time stats per month, vault and tag, and lists the largest expenses', async () => {
+    const statsUserId = await authService.signUp({ name: 'Stat', email: 'stat@example.com', password: 's3cret-pass' });
+    const [main] = await vaultsService.list(statsUserId);
+    const side = await vaultsService.create(statsUserId, { name: 'Side' });
+    const food = await tagsService.create(statsUserId, { name: 'Food' });
+    await transactionsService.create(statsUserId, { amount: 100, type: 'income', vaultId: main.id, date: '2025-11-01' });
+    await transactionsService.create(statsUserId, { amount: 9, type: 'expense', tagIds: [food.id], vaultId: main.id, date: '2025-11-05' });
+    await transactionsService.create(statsUserId, { amount: 30, type: 'expense', tagIds: [food.id], vaultId: side.id, date: '2026-01-10' });
+    await transactionsService.create(statsUserId, { amount: 4, type: 'expense', title: 'No vault', date: '2026-01-11' });
+    await recurringService.create(statsUserId, { title: 'Template', amount: 999, type: 'expense', interval: 'yearly', startDate: addDays(today, 30) });
+    const deleted = await transactionsService.create(statsUserId, { amount: 500, type: 'expense', tagIds: [food.id], vaultId: main.id, date: '2025-12-01' });
+    await transactionsService.remove(statsUserId, deleted.id);
+
+    const rows = await analyticsService.monthlyByVault(statsUserId);
+    expect(rows).toHaveLength(4);
+    expect(rows).toEqual(
+      expect.arrayContaining([
+        { month: '2025-11', vaultId: main.id, type: 'income', total: 100 },
+        { month: '2025-11', vaultId: main.id, type: 'expense', total: 9 },
+        { month: '2026-01', vaultId: side.id, type: 'expense', total: 30 },
+        { month: '2026-01', vaultId: null, type: 'expense', total: 4 },
+      ]),
+    );
+    expect(await analyticsService.monthlyByVault(statsUserId, [side.id])).toEqual([{ month: '2026-01', vaultId: side.id, type: 'expense', total: 30 }]);
+
+    expect(await analyticsService.tagExpenses(statsUserId)).toEqual([
+      { tag: 'Food', total: 39 },
+      { tag: null, total: 4 },
+    ]);
+    expect(await analyticsService.tagExpenses(statsUserId, [main.id])).toEqual([{ tag: 'Food', total: 9 }]);
+
+    const top = await transactionsService.list(statsUserId, { period: 'all', type: 'expense', top: 2 });
+    expect(top.map((tx) => tx.amount)).toEqual([30, 9]);
+    expect(top[0].tags.map((t) => t.name)).toEqual(['Food']);
+    const topMain = await transactionsService.list(statsUserId, { period: 'all', type: 'expense', vaultIds: [main.id], top: 5 });
+    expect(topMain.map((tx) => tx.amount)).toEqual([9]);
   });
 
   describe('Recurring', () => {

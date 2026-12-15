@@ -74,16 +74,32 @@ export class AnalyticsRepository {
       .getRawMany();
   }
 
-  /** All-time income and expense totals per vault. Transactions without a vault are left out. */
-  byVault(userId: string, vaultIds?: string[]): Promise<AnalyticsRow[]> {
+  /** All-time totals per `YYYY-MM`, vault and type. `vaultId` is null for transactions without a vault. */
+  byMonthAndVault(userId: string, vaultIds?: string[]): Promise<{ month: string; vaultId: string | null; type: string; total: number }[]> {
     return this.baseQuery(userId, vaultIds)
-      .select('e.vaultId', 'vaultId')
+      .select("strftime('%Y-%m', e.date)", 'month')
+      .addSelect('e.vaultId', 'vaultId')
       .addSelect('e.type', 'type')
       .addSelect('SUM(e.amount)', 'total')
-      .addSelect('COUNT(*)', 'count')
-      .andWhere('e.vaultId IS NOT NULL')
-      .groupBy('e.vaultId')
+      .andWhere('e.date IS NOT NULL')
+      .groupBy('month')
+      .addGroupBy('e.vaultId')
       .addGroupBy('e.type')
+      .orderBy('month', 'ASC')
+      .getRawMany();
+  }
+
+  /** All-time expense total per tag. Untagged expenses come back as one row with a null tag. */
+  expensesByTag(userId: string, vaultIds?: string[]): Promise<{ tag: string | null; total: number }[]> {
+    return this.baseQuery(userId, vaultIds)
+      .leftJoin('e.transactionTags', 'tt')
+      .leftJoin('tt.tag', 't')
+      .select('t.name', 'tag')
+      .addSelect('SUM(e.amount)', 'total')
+      .andWhere("e.type = 'expense'")
+      .andWhere('e.date IS NOT NULL')
+      .groupBy('t.id')
+      .orderBy('total', 'DESC')
       .getRawMany();
   }
 
@@ -207,9 +223,7 @@ export class AnalyticsRepository {
   }
 
   /** Adventures (planned trips or events with a fund) and their items, one row per item. An adventure with no items comes back once with a null item. */
-  adventureItems(
-    userId: string,
-  ): Promise<
+  adventureItems(userId: string): Promise<
     {
       adventure: string;
       fund: number | null;
