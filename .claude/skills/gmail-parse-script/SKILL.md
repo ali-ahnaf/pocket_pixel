@@ -5,18 +5,20 @@ description: Write the `guidanceHint` for a vault Gmail watcher from a sample ba
 
 # Gmail watcher guidance hint
 
-This repo has no parse-script mechanism. An earlier `parseScript` (user-authored JS run in `node:vm`) was removed by migration `ReplaceParseScriptWithGuidanceHint`. Do not write a `parse(email)` function.
+This repo has no parse-script mechanism. An earlier `parseScript` (user-authored JS run in `node:vm`) was removed. Do not write a `parse(email)` function.
 
-Today a matching email is turned into a transaction by an AI extractor. The only thing a user authors per watcher is an optional free-text `guidanceHint` (max 2000 characters). This skill writes that hint, plus the watcher's `subjectFilter` when useful.
+A matching email is turned into a transaction by an AI extractor. The only thing a user authors per watcher for it is an optional free-text `guidanceHint`. This skill writes that hint, plus the watcher's `subjectFilter` when useful. Watchers can also have email templates (regex built from a sample body, no AI), which are a separate feature. See "Templates" below.
 
 ## How it works
 
-1. A Gmail push reaches `GmailService` (`packages/api/src/services/gmail.service.ts`). `matchWatcher` picks a vault watcher by label and `subjectFilter` (case-insensitive substring; no filter means catch-all for the label).
-2. The API stores only a pointer in `PendingGmailExpense`: `gmailMessageId`, `vaultId`, `subject`, `guidanceHint`. No email body is stored and no AI runs on the server.
-3. When the user reviews the pending item, the UI re-fetches the email through the `GET /:id/email` pending-expenses route (`routes/pending-expenses/get-pending-expense-email.route.ts`, returns `PendingExpenseEmailDto`: `from`, `subject`, `bodyText`, `emailDate`). `bodyText` is already decoded and HTML-stripped by `packages/api/src/utils/gmail-message.util.ts`.
-4. The browser runs `extractTransactionFromEmail` in `packages/ui/src/lib/ai/gmail-extractor.ts` with the user's own OpenRouter key and model. It sends `{ referenceDate, email, availableTags, guidance }` to the model and validates the reply.
+The app is offline-first: no API server, no Google OAuth, no Pub/Sub. Gmail is read on the phone over IMAP (`imap.gmail.com:993`) with a Gmail app password, kept in the OS secure store.
 
-Contracts live in `packages/shared/src/contracts/vault-watchers.ts` and `pending-expenses.ts`: `VaultGmailWatcherDto`, `SetVaultGmailWatcherInput`, `AiExtractResultDto`, `ParsedEmailDto`, `TestExtractInput`.
+1. `GmailService.sync` (`packages/app/src/services/gmail.service.ts`) runs when the app opens or the user pulls to refresh. For each watched folder (a Gmail label is an IMAP folder) it reads mail newer than the last sync. `matchWatcher` picks a listener by folder and `subjectFilter` (case-insensitive substring; a listener with a filter beats a catch-all one for the same folder).
+2. A match is stored as a pointer in `PendingGmailExpense`: `gmailMessageId` (Gmail's `X-GM-MSGID`), `vaultId`, `subject`, `guidanceHint`, `transactionDay`. The email body is not stored.
+3. When the user reviews the pending item, the app re-fetches the message over IMAP (`GmailService.fetchContent`) and decodes it with `parseRawMessage` in `packages/app/src/lib/gmail/message.ts`. The result has `from`, `subject`, `bodyText` and `emailDate`. `bodyText` is already decoded and HTML-stripped.
+4. `extractTransactionFromEmail` in `packages/app/src/lib/ai/gmail-extractor.ts` runs on the phone with the user's own OpenRouter key and model (via `AiService`). It sends `{ referenceDate, email, availableTags, guidance }` to the model and validates the reply.
+
+Contracts live in `packages/shared/src/contracts/` (`vault-watchers.ts` and the pending-expense and AI contracts): `VaultGmailWatcherDto`, `SetVaultGmailWatcherInput`, `AiExtractResultDto`, `ParsedEmailDto`. Setup steps for the app password are in `packages/app/README.md`.
 
 ## What the extractor already does
 
@@ -27,6 +29,7 @@ Read `EXTRACTOR_INSTRUCTIONS` in `gmail-extractor.ts` before writing a hint. Do 
 - title is the merchant or payee, falling back to "Bank transaction"
 - tagIds are picked from the user's tags, `[]` if none fit
 - non-transactions (OTP, promo, statement, balance-only) return `matched: false` and are skipped
+- `isCreditCard` is set by the model; when true and the watcher has a `transactionDay`, the billing day replaces the date (`applyTransactionDay`)
 
 Output is validated into `ParsedEmailDto`: non-empty `title`, finite `amount > 0`, `type` of `income` or `expense`, `tagIds` filtered to real tag ids, `date` as `yyyy-mm-dd`.
 
@@ -46,19 +49,19 @@ Output is validated into `ParsedEmailDto`: non-empty `title`, finite `amount > 0
    - type is ambiguous (for example a card refund that should count as income)
    - the date should follow a rule (billing cycle, value date instead of send date)
    - a fixed tag preference
-4. Quote the exact words from the sample the hint relies on, and keep it under 2000 characters. Plain sentences, no markup.
-5. If several vaults share one label, suggest a `subjectFilter` (case-insensitive substring of the subject, max 500 characters) so each watcher fires on its own emails.
+4. Quote the exact words from the sample the hint relies on. Plain sentences, no markup, as short as possible.
+5. If several vaults share one label, suggest a `subjectFilter` (case-insensitive substring of the subject) so each listener fires on its own emails.
+
+## Templates
+
+A listener can also have email templates (`packages/app/src/lib/gmail/email-template.ts`, edited in `TemplateFlow.tsx`). A template is a real email body with placeholders such as `{amount}`, `{date}` and `{merchant}`. During sync, a template match logs the transaction straight away with no AI call, and only unmatched emails go to the review queue and the AI extractor. A hint does not apply to template matches. If a bank email has a fixed layout, mention that a template may fit better than a hint.
 
 ## Verifying
 
-- Dry run: the settings UI `TestExtractModal` (`packages/ui/src/app/settings/google-oauth/TestExtractModal.tsx`) takes a pasted sample plus the hint and shows an `AiExtractResultDto`. It runs in the browser with the user's own key, so only the user can run it. Ask them to paste the result.
-- Unit tests: `packages/ui/src/lib/ai/gmail-extractor.test.ts` (Vitest, mocks `chat`). It covers `toReferenceDate`, guidance passthrough and date fallback. Run `npm run test:ui:unit` from the repo root. Extend it only if you change extractor code, which this skill does not do.
+- Dry run: `TestExtractSheet` (`packages/app/src/components/settings/TestExtractSheet.tsx`), opened from the listener editor, takes a pasted sample plus the hint currently typed and shows an `AiExtractResultDto`. It runs on the phone with the user's own OpenRouter key, so only the user can run it. Ask them to paste the result.
+- Unit tests: `extractTransactionFromEmail` and `applyTransactionDay` are covered in `packages/app/src/tests/ai.service.test.ts`, and sync and listener matching in `packages/app/src/tests/gmail.service.test.ts`. Run `npm run test:app -- ai.service` from the repo root. Extend them only if you change extractor code, which this skill does not do.
 - The model output is not deterministic, so never claim a hint "works". Say what it is meant to do and ask for the dry-run result.
 
 ## Delivering
 
-Hand back the hint text, the suggested `subjectFilter` if any, and one line saying which phrase in the sample each part of the hint relies on. The user pastes the hint into the watcher form (`VaultWatcherCard`). Do not change extractor code, the prompt or the shared contracts as part of this skill.
-
-## Offline note (open decision)
-
-The long-term plan is an offline-first Expo app in `packages/app` with no API server and local SQLite. Gmail watching depends on the server today (OAuth tokens, Pub/Sub push, history diff, the pending queue), and the extractor needs network for OpenRouter. How, or whether, email extraction works offline is undecided. Until the user decides, this skill describes the current web and API behaviour only.
+Hand back the hint text, the suggested `subjectFilter` if any, and one line saying which phrase in the sample each part of the hint relies on. The user pastes the hint into the listener editor (`ListenerSheet`). Do not change extractor code, the prompt or the shared contracts as part of this skill.
