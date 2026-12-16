@@ -1,8 +1,4 @@
-# Pocket Pixel app
-
-The offline Expo / React Native version of the expense tracker. All data lives in SQLite on the device.
-
-## Gmail setup
+# Gmail setup
 
 Gmail import reads the user's inbox over IMAP (`imap.gmail.com:993`) with a Gmail app password, so there is no Google Cloud project or OAuth client to set up. Each user creates their own app password and enters it under Settings, Gmail. It's kept in the OS secure store, never in SQLite or backups. Listeners watch Gmail labels, which IMAP exposes as folders.
 

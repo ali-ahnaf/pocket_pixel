@@ -49,17 +49,20 @@ Both use the same pipeline. A template you write from a real alert, with placeho
 
 ### Your data stays on your phone
 
-Pocket Pixel is an offline-first mobile app. All data lives in SQLite on the device and there is no server. Gmail import and AI parsing run on the device with your own Gmail app password and your own OpenRouter key.
+Pocket Pixel is an **offline-first** mobile app. All data lives in SQLite on the device and there is no server. Gmail import and AI parsing run on the device with your own Gmail app password and your own OpenRouter key.
 
-See [`packages/app/README.md`](packages/app/README.md) for the Gmail setup.
+See [`docs/GUIDE.md`](docs/GUIDE.md) for the Gmail setup.
 
 ### Installing the Android app
 
-Download the APK from the [releases page](https://github.com/ali-ahnaf/pocket_pixel/releases). Pocket Pixel is not on Google Play, so Android shows a few security warnings during install. They appear for every app installed this way and don't mean the app is harmful.
+Pocket Pixel is not on Google Play, so Android shows a few security warnings during install. They appear for every app installed this way and don't mean the app is harmful. Follow these steps on your phone:
 
-- **Install unknown apps.** Android asks you to allow your browser or file manager to install apps from outside the Play Store. Allow it for the install, and turn it off again afterwards if you like.
-- **Play Protect warning.** Google Play Protect may say the app is unrecognized or ask to scan it. Google has never seen this app or its signing key, which is all the warning says. Choose "Install anyway" or "More details" and then "Install anyway".
-- **SMS permission.** SMS auto parsing needs the `READ_SMS` permission. On Android 13 and newer, an app installed outside the Play Store can't be granted it right away. Open Settings > Apps > Pocket Pixel, tap the three-dot menu, choose "Allow restricted settings", then grant the SMS permission. Menu names differ a little between phone makers.
+1. Open the [releases page](https://github.com/ali-ahnaf/pocket_pixel/releases) in your phone's browser and download the latest `.apk` file.
+2. Open the downloaded file from the browser's download notice or from your Files app.
+3. If Android says it can't install apps from this source, tap Settings and switch on "Allow from this source" for your browser or file manager. Then press Back to return to the install screen. You can switch this off again after the install.
+4. If Google Play Protect says the app is unrecognized, tap "More details", then "Install anyway". Google has never seen this app or its signing key, which is all the warning says.
+5. If Play Protect says "App blocked to protect your device" and only offers "Got it", it is blocking the install because the app can request SMS access. Tap "Got it", then open the Play Store, tap your profile icon, then Play Protect, then the gear icon. Turn off or pause "Scan apps with Play Protect" and retry the install. Turn it back on once the app is installed.
+6. Tap Install, then Open.
 
 Pocket Pixel only reads SMS. It cannot send or receive texts. Reading happens on the device, and a message leaves the phone only when a template doesn't match it and you open it in the review queue, where it goes to OpenRouter with your own key. You can skip the SMS permission and use the app without that feature.
 
@@ -285,7 +288,7 @@ For each new message:
 2. On a match, the transaction is recorded and the message never reaches the queue.
 3. On no match, the message goes to the pending review queue. Open it and AI parses it on the device with your OpenRouter key. Confirm to record it, or dismiss it.
 
-The app only reads mail, over IMAP, and the sync runs when the app opens or when you pull to refresh. SMS reading needs Android and the SMS permission. Gmail setup is in [`packages/app/README.md`](packages/app/README.md).
+The app only reads mail, over IMAP, and the sync runs when the app opens or when you pull to refresh. SMS reading needs Android and the SMS permission. Gmail setup is in [`docs/GUIDE.md`](docs/GUIDE.md).
 
 ### Vaults
 

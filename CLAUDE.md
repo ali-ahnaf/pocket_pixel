@@ -49,5 +49,5 @@ Screen → service → repository → entity.
 - The development environment must work on Linux, macOS and Windows. Keep scripts and tooling cross-platform.
 - Never run Maestro (`maestro` or `packages/app/.maestro/run.sh`) unless the user explicitly asks for it. Verify with Jest, typecheck and lint instead.
 - Test data: `packages/app/mock-backup.sqlite` holds sample data. After restoring it, sign in as `demo@example.com` with password `Password123!` (test-only account, also listed in `packages/app/.maestro/README.md`).
-- Gmail import, SMS listeners, notifications and AI parsing live under `src/lib/`. Gmail setup is in `packages/app/README.md`.
+- Gmail import (IMAP with a Gmail app password, no OAuth), SMS listeners, notifications and AI parsing live under `src/lib/`. Gmail setup is in `packages/app/README.md`.
 - Deploy: `.github/workflows/ci-cd.yml` builds shared and runs app tests on push/PR; on push to `main` it tags a release and attaches an Android APK built on EAS.
