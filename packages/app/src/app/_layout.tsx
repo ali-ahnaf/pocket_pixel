@@ -29,7 +29,7 @@ function RootStack() {
         <Stack.Screen name="settings/ai" />
         <Stack.Screen name="settings/attributions" />
         <Stack.Screen name="settings/privacy-policy" />
-        <Stack.Screen name="settings/google-oauth" />
+        <Stack.Screen name="settings/gmail" />
         <Stack.Screen name="settings/automation/[vaultId]" />
         <Stack.Screen name="views/table" />
         <Stack.Screen name="adventures/index" />

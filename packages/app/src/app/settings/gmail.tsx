@@ -1,4 +1,4 @@
-import type { GmailLabelDto, OAuthCredentialsStatusDto, TagDto, VaultDto, VaultGmailWatcherDto } from '@expense-tracker/shared';
+import type { GmailLabelDto, GmailStatusDto, TagDto, VaultDto, VaultGmailWatcherDto } from '@expense-tracker/shared';
 import { useFocusEffect } from 'expo-router';
 import { useCallback, useMemo, useState } from 'react';
 import { Alert, Linking, ScrollView, StyleSheet, Text, View } from 'react-native';
@@ -20,12 +20,12 @@ const errorMessage = (err: unknown): string => (err instanceof Error ? err.messa
 
 const APP_PASSWORDS_URL = 'https://myaccount.google.com/apppasswords';
 
-// Gmail connection screen (route name kept as google-oauth for existing links). The app reads mail over IMAP with a Gmail app password.
+// Gmail connection screen. The app reads mail over IMAP with a Gmail app password.
 export default function GmailSettingsScreen() {
   const insets = useSafeAreaInsets();
   const userId = useLocalUserId();
 
-  const [status, setStatus] = useState<OAuthCredentialsStatusDto | null>(null);
+  const [status, setStatus] = useState<GmailStatusDto | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [connecting, setConnecting] = useState(false);
   // null until the user types, so the field shows the saved address (prefilled on reconnect) without an effect.

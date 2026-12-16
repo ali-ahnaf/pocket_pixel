@@ -16,7 +16,7 @@ export function GmailReconnectBanner() {
         </Text>
       </View>
       <Text style={styles.body}>Your Gmail app password stopped working. Add a new one in the Gmail settings to resume importing bank alerts.</Text>
-      <Pressable accessibilityRole="link" onPress={() => router.push('/settings/google-oauth')} style={({ pressed }) => [styles.link, pressed && styles.pressed]}>
+      <Pressable accessibilityRole="link" onPress={() => router.push('/settings/gmail')} style={({ pressed }) => [styles.link, pressed && styles.pressed]}>
         <Text style={styles.linkLabel}>Open Gmail settings</Text>
         <PixelIcon name="ChevronRight" size={ms(20)} />
       </Pressable>

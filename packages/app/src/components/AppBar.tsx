@@ -19,7 +19,7 @@ const MENU: { label: string; icon: PixelIconName; href: Href }[] = [
   { label: 'Adventures', icon: 'Compass', href: '/adventures' },
   { label: 'Settings', icon: 'Settings', href: '/settings' },
   { label: 'OpenRouter AI', icon: 'Sparkles', href: '/settings/ai' },
-  { label: 'Gmail', icon: 'Mail', href: '/settings/google-oauth' },
+  { label: 'Gmail', icon: 'Mail', href: '/settings/gmail' },
   // Only Android lets an app read SMS.
   ...(Platform.OS === 'android' ? [{ label: 'SMS', icon: 'MessageCircle' as const, href: '/settings/sms' as const }] : []),
 ];

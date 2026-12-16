@@ -1,4 +1,4 @@
-import { GmailLabelDto, OAuthCredentialsStatusDto } from '@expense-tracker/shared';
+import { GmailLabelDto, GmailStatusDto } from '@expense-tracker/shared';
 import { AppError } from '../errors/app-error';
 import { VaultGmailWatcher } from '../entities/VaultGmailWatcher.entity';
 import { gmailConnectionStore, type GmailConnection, type GmailConnectionStore } from '../lib/gmail/connection-store';
@@ -89,8 +89,8 @@ export class GmailService {
     private readonly gamification: GamificationService = gamificationService,
   ) {}
 
-  /** Same shape as the web's OAuth status. There is no client id/secret to bring, so `configured` is always true. */
-  async getStatus(userId: string): Promise<OAuthCredentialsStatusDto> {
+  /** The `configured` flag is always true: there is no client id/secret to bring. */
+  async getStatus(userId: string): Promise<GmailStatusDto> {
     const connection = await this.connections.get(userId);
     return {
       configured: true,
@@ -105,7 +105,7 @@ export class GmailService {
    * user. Switching to a different address resets the sync baseline so the new mailbox is not read from the
    * old account's cursor.
    */
-  async connect(userId: string, email: string, appPassword: string): Promise<OAuthCredentialsStatusDto> {
+  async connect(userId: string, email: string, appPassword: string): Promise<GmailStatusDto> {
     const address = email.trim();
     // Google shows app passwords in groups of four separated by spaces.
     const password = appPassword.replace(/\s+/g, '');

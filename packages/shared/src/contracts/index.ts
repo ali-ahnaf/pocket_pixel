@@ -8,7 +8,7 @@ export * from './tags';
 export * from './vaults';
 export * from './recurring';
 export * from './preferences';
-export * from './oauth-credentials';
+export * from './gmail';
 export * from './vault-watchers';
 export * from './push-subscriptions';
 export * from './ai-credentials';
