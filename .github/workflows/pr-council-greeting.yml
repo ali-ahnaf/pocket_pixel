@@ -14,7 +14,7 @@ jobs:
 
     steps:
       - name: Summon the council for clean pull requests
-        uses: actions/github-script@v7
+        uses: actions/github-script@v9
         with:
           script: |
             const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
