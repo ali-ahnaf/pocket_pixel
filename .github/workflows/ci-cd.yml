@@ -85,7 +85,7 @@ jobs:
         run: npm ci
 
       - name: Set up EAS
-        uses: expo/expo-github-action@v8
+        uses: expo/expo-github-action@v9
         with:
           eas-version: latest
           packager: npm
